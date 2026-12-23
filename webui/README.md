@@ -1,4 +1,4 @@
-# Zion IV&V Web Console Next.js operator console for the SiliconCentric IV&V platform. The UI talks to the Zion Server REST API and documented run/log SSE streams only. ## Features - Frosted desktop shell with module navigation, mode switcher, global Start/Stop, connection status, and keyboard shortcuts.
+# Zion IV&V Web Console Next.js operator console for the SOCCENTRIC IV&V platform. The UI talks to the Zion Server REST API and documented run/log SSE streams only. ## Features - Frosted desktop shell with module navigation, mode switcher, global Start/Stop, connection status, and keyboard shortcuts.
 - Server-discovered module pages with mode-specific configuration sections, live/current results, rolling charts for streaming modes, event/result tables, and previous run review.
 - Logs page with server-side history filters and active-run live tail.
 - Settings area with General, OTA Host, and OTA Device tabs.
