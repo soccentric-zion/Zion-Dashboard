@@ -10,8 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 last:border-b-0">
-            <span className="text-sm text-muted-foreground">{label}</span>
-            <span className="text-right text-sm font-medium">{value}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
+            <span className="min-w-0 break-words text-right text-sm font-medium">{value}</span>
         </div>
     );
 }

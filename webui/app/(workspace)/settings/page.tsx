@@ -41,11 +41,11 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 function Row({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
     return (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 last:border-b-0">
-            <div className="min-w-0">
+            <div className={sub ? "min-w-0" : "shrink-0"}>
                 <span className="text-sm text-muted-foreground">{label}</span>
                 {sub && <p className="mt-0.5 text-xs text-muted-foreground/60">{sub}</p>}
             </div>
-            <div className="shrink-0 text-right text-sm font-medium">{value}</div>
+            <div className={`${sub ? "shrink-0" : "min-w-0 break-words"} text-right text-sm font-medium`}>{value}</div>
         </div>
     );
 }
