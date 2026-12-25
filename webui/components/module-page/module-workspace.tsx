@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { OneShotVerdict } from "@/components/module-page/one-shot-verdict";
+import { MeasurementPicker } from "@/components/module-page/measurement-picker";
+import { chartRows, measurementNames, measurementsOf, plainResult } from "@/lib/measurements";
 import { getRunResults, getRuns } from "@/lib/api";
 import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog";
 import { parseSsePayload, openSse } from "@/lib/sse";
@@ -25,33 +27,6 @@ import type { ExecutionMode, ModuleInfo, Run, RunEventState, TestResult } from "
 import { useAppShell } from "@/state/app-shell-context";
 import { setModuleOn, testPlanKey, useModuleSwitches } from "@/lib/modules/switches";
 import { runsForModule } from "@/lib/module-runs";
-
-function numericMetricFromResult(result: TestResult): number | null {
-  const candidates = [result.monitoring, result.metrics, result.event];
-  for (const map of candidates) {
-    for (const value of Object.values(map ?? {})) {
-      if (typeof value === "number" && Number.isFinite(value)) return value;
-      if (typeof value === "string") {
-        const parsed = Number(value);
-        if (!Number.isNaN(parsed)) return parsed;
-      }
-    }
-  }
-  return null;
-}
-
-function toChartRows(results: TestResult[]) {
-  return results
-    .map((result) => {
-      return {
-        t: formatClock(result.timestamp),
-        ts: new Date(result.timestamp).getTime(),
-        value: numericMetricFromResult(result),
-      };
-    })
-    .filter((row): row is { t: string; ts: number; value: number } => row.value !== null)
-    .sort((a, b) => a.ts - b.ts);
-}
 
 type TestPlanState = Record<string, { enabled: boolean }>;
 
@@ -159,8 +134,9 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     });
 
     source.addEventListener("result", (event) => {
-      const payload = parseSsePayload<TestResult>((event as MessageEvent).data);
-      if (!payload) return;
+      const raw = parseSsePayload<TestResult>((event as MessageEvent).data);
+      if (!raw) return;
+      const payload = plainResult(raw);
       if (payload.module_id !== module.id) return;
       setLiveResults((prev) => [payload, ...prev].slice(0, 1000));
     });
@@ -257,11 +233,18 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     return mergedResults.filter((r) => r.test_id === selectedTestId);
   }, [mergedResults, selectedTestId]);
 
+  const [chosenMeasurement, setChosenMeasurement] = useState("");
+  const names = useMemo(() => measurementNames(viewResults), [viewResults]);
+  const measurement = names.includes(chosenMeasurement) ? chosenMeasurement : (names[0] ?? "");
+
   const viewChartData = useMemo(() => {
-    const all = toChartRows(viewResults);
+    const all = chartRows(viewResults, measurement).map((row) => ({
+      ...row,
+      t: new Date(row.ts).toLocaleTimeString(),
+    }));
     if (mode !== "monitoring" && mode !== "long_run") return all;
     return all.filter((row) => now - row.ts <= 60_000);
-  }, [viewResults, mode, now]);
+  }, [viewResults, measurement, mode, now]);
 
   const viewLatest = viewResults[0] ?? null;
 
@@ -507,6 +490,8 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                               </div>
                             )}
 
+                            <MeasurementPicker names={names} value={measurement} onChange={setChosenMeasurement} />
+
                             {/* Chart (monitoring / long_run) */}
                             {(mode === "monitoring" || mode === "long_run") && (
                               <div className="mb-4 h-48 w-full rounded-lg border border-border bg-background p-2">
@@ -518,11 +503,11 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                                       <YAxis tick={{ fontSize: 10 }} />
                                       <Tooltip />
                                       <Legend />
-                                      <Line type="monotone" dataKey="value" stroke="#0ea5e9" dot={false} isAnimationActive={false} />
+                                      <Line type="monotone" dataKey="value" name={measurement} stroke="#0ea5e9" dot={false} isAnimationActive={false} />
                                     </LineChart>
                                   </ResponsiveContainer>
                                 ) : (
-                                  <div className="grid h-full place-items-center text-sm text-muted-foreground">No numeric samples yet.</div>
+                                  <div className="grid h-full place-items-center text-sm text-muted-foreground">No numeric samples in the last minute.</div>
                                 )}
                               </div>
                             )}
@@ -538,7 +523,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                                     <th className="px-2 py-2 text-left">Time</th>
                                     <th className="px-2 py-2 text-left">Status</th>
                                     <th className="px-2 py-2 text-left">Test</th>
-                                    <th className="px-2 py-2 text-left">Value</th>
+                                    <th className="px-2 py-2 text-left">{measurement || "Value"}</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -549,7 +534,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                                         <Badge variant={resultVariant(row.status)}>{row.status}</Badge>
                                       </td>
                                       <td className="px-2 py-1.5">{row.name || row.test_id}</td>
-                                      <td className="px-2 py-1.5">{String(numericMetricFromResult(row) ?? "—")}</td>
+                                      <td className="px-2 py-1.5">{measurementsOf(row)[measurement] ?? "—"}</td>
                                     </tr>
                                   ))}
                                   {viewResults.length === 0 && (

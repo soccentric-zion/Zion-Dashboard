@@ -1,4 +1,5 @@
 import { apiUrl, fetchJson } from "@/lib/api/client";
+import { plainResult } from "@/lib/measurements";
 import type {
   ConfigsResponse,
   ConfigInfo,
@@ -108,7 +109,8 @@ export async function getRunResults(
   if (typeof params?.limit === "number") q.set("limit", String(params.limit));
   if (typeof params?.offset === "number") q.set("offset", String(params.offset));
   const suffix = q.toString() ? `?${q.toString()}` : "";
-  return fetchJson<RunResultsResponse>(`/api/v1/runs/${runId}/results${suffix}`);
+  const data = await fetchJson<RunResultsResponse>(`/api/v1/runs/${runId}/results${suffix}`);
+  return { ...data, results: data.results.map(plainResult) };
 }
 
 export async function getGlobalLogs(params?: {
