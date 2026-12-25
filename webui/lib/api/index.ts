@@ -99,12 +99,13 @@ export async function cancelRun(runId: string): Promise<{ ok: boolean }> {
 
 export async function getRunResults(
   runId: string,
-  params?: { moduleId?: string; limit?: number; offset?: number },
+  params?: { moduleId?: string; limit?: number; offset?: number; order?: "desc" },
 ): Promise<RunResultsResponse> {
   const q = new URLSearchParams();
   if (params?.moduleId) q.set("module_id", params.moduleId);
   if (typeof params?.limit === "number") q.set("limit", String(params.limit));
   if (typeof params?.offset === "number") q.set("offset", String(params.offset));
+  if (params?.order) q.set("order", params.order);
   const suffix = q.toString() ? `?${q.toString()}` : "";
   const data = await fetchJson<RunResultsResponse>(`/api/v1/runs/${runId}/results${suffix}`);
   return { ...data, results: data.results.map(plainResult) };

@@ -97,7 +97,8 @@ export function ModuleWorkspace({ module, openTestId = null }: {
 
   const { data: selectedResultsData } = useQuery({
     queryKey: ["run-results", selectedRunId, module.id],
-    queryFn: () => getRunResults(selectedRunId as string, { moduleId: module.id, limit: 10_000 }),
+    // Newest first: if a long run has more than the limit, the oldest are left out.
+    queryFn: () => getRunResults(selectedRunId as string, { moduleId: module.id, limit: 10_000, order: "desc" }),
     enabled: Boolean(selectedRunId) && serverOnline !== false,
     refetchInterval: isRunning ? 5000 : false,
     retry: 0,
