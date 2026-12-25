@@ -47,6 +47,8 @@ export interface Run {
   started_at: string;
   ended_at: string;
   tags: Record<string, unknown>;
+  /** The modules and tests this run executes. */
+  selection?: { modules: Array<{ module_id: string; test_names?: string[] }> };
 }
 
 export type TypedValue = boolean | number | string;

@@ -24,8 +24,7 @@ import { parseSsePayload, openSse } from "@/lib/sse";
 import type { ExecutionMode, ModuleInfo, Run, RunEventState, TestResult } from "@/lib/types/api";
 import { useAppShell } from "@/state/app-shell-context";
 import { PLATFORM_SLUG } from "@/lib/platform";
-
-
+import { runsForModule } from "@/lib/module-runs";
 
 function numericMetricFromResult(result: TestResult): number | null {
   const candidates = [result.monitoring, result.metrics, result.event];
@@ -119,21 +118,16 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
 
   const { data: runsData } = useQuery({
     queryKey: ["runs", module.id],
-    queryFn: () => getRuns({ limit: 40 }),
+    queryFn: () => getRuns({ limit: 200 }),
     refetchInterval: 15_000,
     enabled: serverOnline !== false,
     retry: 0,
   });
 
-  const moduleRuns = useMemo(() => {
-    // Include legacy/older runs whose `mode` is null or empty under any
-    // selected mode, otherwise they silently disappear from the module's
-    // "Previous Runs" table even though they remain visible on the
-    // dashboard.
-    return (runsData?.runs ?? []).filter((run) => {
-      return !run.mode || !mode || run.mode === mode;
-    });
-  }, [mode, runsData?.runs]);
+  const moduleRuns = useMemo(
+    () => runsForModule(runsData?.runs ?? [], module.id, mode),
+    [mode, module.id, runsData?.runs],
+  );
 
   const selectedRunId = reviewingRunId ?? activeRunId ?? moduleRuns[0]?.id ?? null;
 
