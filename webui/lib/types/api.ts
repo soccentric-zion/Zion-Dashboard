@@ -81,12 +81,6 @@ export interface RunResultsResponse {
   total: number;
 }
 
-export interface RunEventState {
-  type: "state";
-  run_id: string;
-  status: string;
-}
-
 export interface LogEntry {
   id: string;
   run_id: string;

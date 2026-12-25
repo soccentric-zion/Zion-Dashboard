@@ -23,7 +23,7 @@ import { chartRows, measurementNames, measurementsOf, plainResult } from "@/lib/
 import { getRunResults, getRuns } from "@/lib/api";
 import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog";
 import { parseSsePayload, openSse } from "@/lib/sse";
-import type { ExecutionMode, ModuleInfo, Run, RunEventState, TestResult } from "@/lib/types/api";
+import type { ExecutionMode, ModuleInfo, Run, TestResult } from "@/lib/types/api";
 import { useAppShell } from "@/state/app-shell-context";
 import { setModuleOn, testPlanKey, useModuleSwitches } from "@/lib/modules/switches";
 import { runsForModule } from "@/lib/module-runs";
@@ -63,8 +63,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     activeRunId,
     reviewingRunId,
     setReviewingRunId,
-    setIsRunning,
-    setActiveRunId,
     setActiveModuleSelection,
     serverOnline,
   } = useAppShell();
@@ -93,7 +91,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
 
   const selectedRunId = reviewingRunId ?? activeRunId ?? moduleRuns[0]?.id ?? null;
 
-  const { data: selectedResultsData, refetch: refetchResults } = useQuery({
+  const { data: selectedResultsData } = useQuery({
     queryKey: ["run-results", selectedRunId, module.id],
     queryFn: () => getRunResults(selectedRunId as string, { moduleId: module.id, limit: 500 }),
     enabled: Boolean(selectedRunId) && serverOnline !== false,
@@ -101,12 +99,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     retry: 0,
   });
 
-  // SSE source lifecycle is bound to activeRunId only — NOT to isRunning.
-  // The previous design listed isRunning as a dep, so when the 'state'
-  // event handler called setIsRunning(running) the effect re-ran, its
-  // cleanup closed the source, and late 'result' events for the same
-  // run were lost. Closing is now keyed solely on activeRunId becoming
-  // null (real run end or navigation) or component unmount.
+  // Live results only; the app shell decides when the run is over.
   const sourceRef = useRef<EventSource | null>(null);
   useEffect(() => {
     if (!activeRunId) {
@@ -117,21 +110,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
 
     const source = openSse(`/api/v1/runs/${activeRunId}/events`);
     sourceRef.current = source;
-
-    source.addEventListener("state", (event) => {
-      const payload = parseSsePayload<RunEventState>((event as MessageEvent).data);
-      if (!payload) return;
-      const running = payload.status.toLowerCase().includes("running");
-      setIsRunning(running);
-      if (!running) {
-        // Don't close the source here — let the activeRunId effect's
-        // cleanup handle that when activeRunId is cleared below. In
-        // between, late 'result' events for this run still flow into
-        // setLiveResults and are then captured by refetchResults().
-        setActiveRunId(null);
-        void refetchResults();
-      }
-    });
 
     source.addEventListener("result", (event) => {
       const raw = parseSsePayload<TestResult>((event as MessageEvent).data);
@@ -150,7 +128,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
       source.close();
       sourceRef.current = null;
     };
-  }, [activeRunId, module.id, refetchResults, setActiveRunId, setIsRunning]);
+  }, [activeRunId, module.id]);
 
   useEffect(() => {
     if (!isRunning) return;

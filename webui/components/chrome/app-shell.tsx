@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createConfig, createRun, cancelRun, getModules } from "@/lib/api";
+import { createConfig, createRun, cancelRun, getModules, getRun } from "@/lib/api";
+import { watchRun } from "@/lib/live-run/watch";
 import { useModuleSwitches } from "@/lib/modules/switches";
 import { planRun } from "@/lib/run-plan";
 import type { ExecutionMode } from "@/lib/types/api";
@@ -120,6 +121,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setRunError(error instanceof Error ? error.message : "Unable to start run.");
     },
   });
+
+  // Every run is watched here, whichever page started it or is open now.
+  useEffect(() => {
+    if (!activeRunId) return;
+    return watchRun(
+      async () => (await getRun(activeRunId)).status,
+      () => {
+        setIsRunning(false);
+        setActiveRunId(null);
+        setRunningSince(null);
+        void queryClient.invalidateQueries({ queryKey: ["runs"] });
+        void queryClient.invalidateQueries({ queryKey: ["run-results", activeRunId] });
+      },
+    );
+  }, [activeRunId, queryClient, setActiveRunId, setIsRunning]);
 
   const lockNavigation = useMemo(() => isRunning, [isRunning]);
 
