@@ -3,8 +3,8 @@
 - Logs page with server-side history filters and active-run live tail.
 - Settings area. Board updates are done by Zion-OTA-Agent, not from here.
 - Honest offline, empty, and deferred states.
-- Light/dark/system theme preference stored locally. ## Environment Set the Zion Server base URL if it is not running on the default local address: ```bash
-NEXT_PUBLIC_PLATFORM_SERVER=http://localhost:8080
+- Light/dark/system theme preference stored locally. ## Environment The browser looks for the Zion Server on the same host as the page, port 8080. To use another address, set `ZION_SERVER_URL` where the dashboard starts (`npm run dev`, `npm start` or the container); no rebuild is needed. The browser connects to it directly, so it must be reachable from there, and the Server must allow the dashboard's address (`ZION_CORS_ORIGINS`): ```bash
+ZION_SERVER_URL=http://zion-board.local:8080
 ``` ## Development ```bash
 npm install
 npm run dev
@@ -14,4 +14,4 @@ make dev
 ``` ## Validation ```bash
 npm run lint
 npm run build
-``` The production build statically prerenders the shell routes and keeps `/modules/[moduleId]` dynamic for server-provided module IDs. ## API Notes The API inventory and source-code findings are documented in `../docs/WEB_FINDINGS.md`. 
+``` Pages are rendered on each request, so that the server address is read when the dashboard runs. ## API Notes The API inventory and source-code findings are documented in `../docs/WEB_FINDINGS.md`. 

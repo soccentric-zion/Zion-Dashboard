@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { getHealth, getModules, getRetentionSettings, getTarget, updateRetentionSettings } from "@/lib/api";
+import { serverUrl } from "@/lib/api/client";
 import { useAppShell } from "@/state/app-shell-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -36,7 +37,7 @@ export default function GeneralSettingsPage() {
     return (
         <div className="space-y-5 pb-8">
             <Group title="Connection">
-                <Row label="Server address" value={process.env.NEXT_PUBLIC_PLATFORM_SERVER ?? "http://localhost:8080"} />
+                <Row label="Server address" value={serverUrl()} />
                 <Row label="Connection status" value={health.isError ? "Offline" : health.data?.status ?? "Checking"} />
                 <Row label="Server version" value={health.data?.version ?? "Unavailable"} />
             </Group>

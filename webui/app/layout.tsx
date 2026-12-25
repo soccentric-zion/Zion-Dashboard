@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   description: "Operator console for SOCCENTRIC IV&V validation runs",
 };
 
+// Render on each request, so ZION_SERVER_URL is read when the container runs.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,6 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-server-url={process.env.ZION_SERVER_URL || undefined}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

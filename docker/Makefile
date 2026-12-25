@@ -10,6 +10,8 @@
 IMAGE ?= zion-dashboard
 TAG ?= latest
 PORT ?= 3010
+# Where the browser reaches the Server; empty means the dashboard's host, port 8080.
+ZION_SERVER_URL ?=
 CONTEXT ?= ..
 DOCKERFILE ?= $(CURDIR)/Dockerfile
 
@@ -27,6 +29,7 @@ run:
 	docker run -d \
 		--name $(IMAGE) \
 		--publish $(PORT):3010 \
+		--env ZION_SERVER_URL=$(ZION_SERVER_URL) \
 		--restart unless-stopped \
 		$(IMAGE):$(TAG)
 	@echo "Dashboard running at http://localhost:$(PORT)"

@@ -4,7 +4,6 @@
  * Override at build time via .env.local:
  *   NEXT_PUBLIC_PLATFORM_SLUG=zion
  *   NEXT_PUBLIC_PLATFORM_NAME=Zion
- *   NEXT_PUBLIC_PLATFORM_SERVER=http://zion-server:8080
  */
 
 /** Short identifier used in localStorage keys, URLs, and log tags. */

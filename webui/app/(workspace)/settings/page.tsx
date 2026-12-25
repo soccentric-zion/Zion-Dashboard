@@ -8,6 +8,7 @@ import {
     getHealth, getModules, getRetentionSettings, getTarget,
     updateRetentionSettings,
 } from "@/lib/api";
+import { serverUrl } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -210,9 +211,9 @@ export default function SettingsPage() {
     }, [modules.data]);
 
     // Parse server URL
-    const serverUrl = process.env.NEXT_PUBLIC_PLATFORM_SERVER ?? "http://localhost:8080";
+    const address = serverUrl();
     let serverPort = "—";
-    try { serverPort = new URL(serverUrl).port || (serverUrl.startsWith("https") ? "443" : "80"); }
+    try { serverPort = new URL(address).port || (address.startsWith("https") ? "443" : "80"); }
     catch { /* ignore */ }
 
     return (
@@ -220,7 +221,7 @@ export default function SettingsPage() {
 
             {/* ── 1. Server Connection ── */}
             <SectionCard title="Server Connection">
-                <Row label="Address" value={<span className="font-mono text-xs">{serverUrl}</span>} />
+                <Row label="Address" value={<span className="font-mono text-xs">{address}</span>} />
                 <Row label="Port" value={serverPort} />
                 <Row label="Status" value={
                     <Badge variant={health.isError ? "destructive" : health.data?.status === "ok" ? "success" : "secondary"}>

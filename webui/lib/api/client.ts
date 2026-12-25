@@ -1,10 +1,19 @@
 import { getToken, setToken } from "@/lib/auth";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_PLATFORM_SERVER?.replace(/\/$/, "") ?? "http://localhost:8080";
+/**
+ * The address the browser reaches the Server at: ZION_SERVER_URL as set when the
+ * dashboard was started (app/layout.tsx puts it on the page), else the host of
+ * the page, port 8080.
+ */
+export function serverUrl(): string {
+  const inBrowser = typeof document !== "undefined";
+  const set = inBrowser ? document.documentElement.dataset.serverUrl : process.env.ZION_SERVER_URL;
+  if (set) return set.replace(/\/$/, "");
+  return inBrowser ? `${window.location.protocol}//${window.location.hostname}:8080` : "http://localhost:8080";
+}
 
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
+  return `${serverUrl()}${path}`;
 }
 
 export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
