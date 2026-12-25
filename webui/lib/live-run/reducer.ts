@@ -21,7 +21,6 @@ export function initialLiveRunState(): LiveRunState {
     seenResultIds: new Set<string>(),
     terminal: false,
     terminalStatus: null,
-    flowPaused: false,
     lastEventSeq: 0,
   };
 }
@@ -33,9 +32,12 @@ export function initialLiveRunState(): LiveRunState {
  */
 export function liveRunReducer(
   state: LiveRunState,
-  event: LiveRunEvent,
+  event: LiveRunEvent | { type: "reset" },
 ): LiveRunState {
   switch (event.type) {
+    case "reset":
+      return initialLiveRunState();
+
     case "run.start": {
       // run.start may arrive twice on reconnect (replay + live). The latest
       // always wins; modules merge (replay modules + later transitions).
@@ -60,24 +62,6 @@ export function liveRunReducer(
           state.terminalStatus ??
           (isTerminalRunStatus(event.run?.status) ? event.run.status : null),
       };
-    }
-
-    case "module.transition": {
-      if (state.terminal) return state;
-      const modules = { ...state.modules };
-      const moduleOrder = [...state.moduleOrder];
-      if (!(event.module_id in modules)) {
-        moduleOrder.push(event.module_id);
-      }
-      const next: ModuleState = event.state;
-      // Don't regress from "done" back to "running" (a late transition after
-      // completion would be confusing); allow pending->running->done only.
-      const current = modules[event.module_id];
-      if (current === "done" && next !== "done") {
-        return state;
-      }
-      modules[event.module_id] = next;
-      return { ...state, modules, moduleOrder };
     }
 
     case "result": {
@@ -112,10 +96,8 @@ export function liveRunReducer(
       const results = [result, ...state.results];
       const modules = { ...state.modules };
       const moduleOrder = [...state.moduleOrder];
-      if (!(event.module_id in modules)) {
-        modules[event.module_id] = "running";
-        moduleOrder.push(event.module_id);
-      }
+      if (!(event.module_id in modules)) moduleOrder.push(event.module_id);
+      if (!state.terminal) modules[event.module_id] = "running";
       return {
         ...state,
         results,
@@ -132,16 +114,10 @@ export function liveRunReducer(
       return {
         ...state,
         run: event.run,
+        modules: Object.fromEntries(state.moduleOrder.map((m): [string, ModuleState] => [m, "done"])),
         terminal: true,
         terminalStatus: event.run?.status ?? state.terminalStatus,
-        flowPaused: false,
       };
-    }
-
-    case "flow.paused": {
-      // The server dropped an event from this viewer's bounded queue under
-      // backpressure. Surface it; the next non-duplicate event clears it.
-      return { ...state, flowPaused: true };
     }
 
     default: {

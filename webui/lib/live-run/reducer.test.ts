@@ -67,30 +67,6 @@ describe("liveRunReducer — run.start", () => {
   });
 });
 
-describe("liveRunReducer — module.transition", () => {
-  it("advances pending -> running -> done", () => {
-    let s = liveRunReducer(initialLiveRunState(), runStart("running", ["cpu"]));
-    s = liveRunReducer(s, { type: "module.transition", module_id: "cpu", state: "running" });
-    expect(s.modules.cpu).toBe("running");
-    s = liveRunReducer(s, { type: "module.transition", module_id: "cpu", state: "done" });
-    expect(s.modules.cpu).toBe("done");
-  });
-
-  it("does not regress from done back to running", () => {
-    let s = liveRunReducer(initialLiveRunState(), runStart("running", ["cpu"]));
-    s = liveRunReducer(s, { type: "module.transition", module_id: "cpu", state: "done" });
-    s = liveRunReducer(s, { type: "module.transition", module_id: "cpu", state: "running" });
-    expect(s.modules.cpu).toBe("done");
-  });
-
-  it("ignores transitions after terminal", () => {
-    let s = liveRunReducer(initialLiveRunState(), runStart("running", ["cpu"]));
-    s = liveRunReducer(s, runComplete("completed"));
-    s = liveRunReducer(s, { type: "module.transition", module_id: "cpu", state: "done" });
-    expect(s.modules.cpu).toBe("pending");
-  });
-});
-
 describe("liveRunReducer — result dedup (high-water mark)", () => {
   it("appends a new result and records its id", () => {
     let s = liveRunReducer(initialLiveRunState(), runStart("running", ["cpu"]));
@@ -131,24 +107,6 @@ describe("liveRunReducer — run.complete (terminal)", () => {
     s = liveRunReducer(s, runComplete("failed"));
     expect(s.terminal).toBe(true);
     expect(s.terminalStatus).toBe("failed");
-  });
-
-  it("clears flowPaused on terminal", () => {
-    let s = liveRunReducer(initialLiveRunState(), runStart("running", []));
-    s = liveRunReducer(s, { type: "flow.paused" });
-    expect(s.flowPaused).toBe(true);
-    s = liveRunReducer(s, runComplete("completed"));
-    expect(s.flowPaused).toBe(false);
-  });
-});
-
-describe("liveRunReducer — flow.paused", () => {
-  it("sets flowPaused and does not touch results", () => {
-    let s = liveRunReducer(initialLiveRunState(), runStart("running", ["cpu"]));
-    s = liveRunReducer(s, { type: "result", ...result({ id: "r1" }) });
-    s = liveRunReducer(s, { type: "flow.paused" });
-    expect(s.flowPaused).toBe(true);
-    expect(s.results).toHaveLength(1);
   });
 });
 

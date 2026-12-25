@@ -87,11 +87,6 @@ export default function LiveRunPage() {
                 {state.run?.status ?? "Connecting"}
               </Badge>
               <ConnectionPill status={connection} />
-              {state.flowPaused && (
-                <span className="text-xs text-yellow-600 dark:text-yellow-400" role="status" aria-live="polite">
-                  stream paused (backpressure)
-                </span>
-              )}
             </div>
             <CardTitle className="text-2xl">{state.run?.name || `Run ${runId.slice(0, 8)}`}</CardTitle>
             <CardDescription className="mt-2 font-mono text-xs">{runId}</CardDescription>

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { cn, formatClock, formatDuration, formatRunDuration, resultVariant, statusVariant } from "@/lib/utils";
 import { Activity, ChevronDown } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -22,7 +22,7 @@ import { MeasurementPicker } from "@/components/module-page/measurement-picker";
 import { chartRows, measurementNames, measurementsOf, plainResult } from "@/lib/measurements";
 import { getRunResults, getRuns } from "@/lib/api";
 import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog";
-import { parseSsePayload, openSse } from "@/lib/sse";
+import { useLiveRunStream } from "@/lib/live-run/useLiveRunStream";
 import type { ExecutionMode, ModuleInfo, Run, TestResult } from "@/lib/types/api";
 import { useAppShell } from "@/state/app-shell-context";
 import { setModuleOn, testPlanKey, useModuleSwitches } from "@/lib/modules/switches";
@@ -67,7 +67,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     serverOnline,
   } = useAppShell();
 
-  const [liveResults, setLiveResults] = useState<TestResult[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const moduleTests = useMemo(() => testsForModule(module), [module]);
   const [testPlan, setTestPlan] = useState<TestPlanState>(() => initialTestPlan(module.id, moduleTests));
@@ -99,36 +98,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     retry: 0,
   });
 
-  // Live results only; the app shell decides when the run is over.
-  const sourceRef = useRef<EventSource | null>(null);
-  useEffect(() => {
-    if (!activeRunId) {
-      sourceRef.current?.close();
-      sourceRef.current = null;
-      return;
-    }
-
-    const source = openSse(`/api/v1/runs/${activeRunId}/events`);
-    sourceRef.current = source;
-
-    source.addEventListener("result", (event) => {
-      const raw = parseSsePayload<TestResult>((event as MessageEvent).data);
-      if (!raw) return;
-      const payload = plainResult(raw);
-      if (payload.module_id !== module.id) return;
-      setLiveResults((prev) => [payload, ...prev].slice(0, 1000));
-    });
-
-    // Do NOT close the source on error. EventSource auto-reconnects on
-    // transient network blips; closing here would drop the next batch of
-    // 'result' events. We still listen for errors so a future UI status
-    // (e.g. "reconnecting…") can be wired up.
-
-    return () => {
-      source.close();
-      sourceRef.current = null;
-    };
-  }, [activeRunId, module.id]);
+  const { state: liveRun } = useLiveRunStream(activeRunId ?? "");
 
   useEffect(() => {
     if (!isRunning) return;
@@ -189,10 +159,15 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   }, [setActiveModuleSelection]);
 
   const mergedResults = useMemo(() => {
-    const base = selectedResultsData?.results ?? [];
-    if (!isRunning) return base;
-    return [...liveResults, ...base];
-  }, [isRunning, liveResults, selectedResultsData?.results]);
+    const stored = selectedResultsData?.results ?? [];
+    // Another run is being looked at: leave the live one out.
+    if (!activeRunId || selectedRunId !== activeRunId) return stored;
+    const known = new Set(stored.map((r) => r.id));
+    const live = liveRun.results
+      .filter((r) => r.run_id === activeRunId && r.module_id === module.id && !known.has(r.id))
+      .map((r) => plainResult(r as unknown as TestResult));
+    return [...live, ...stored];
+  }, [activeRunId, liveRun.results, module.id, selectedResultsData?.results, selectedRunId]);
 
   // Latest result per test_id for inline status
   const testLatestResult = useMemo(() => {

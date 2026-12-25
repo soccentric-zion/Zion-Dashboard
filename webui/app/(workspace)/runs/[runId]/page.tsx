@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getRun, getRunResults } from "@/lib/api";
+import { isTerminalRunStatus } from "@/lib/live-run/types";
 import type { TestResult } from "@/lib/types/api";
 import { formatClock, formatDuration, formatRunDuration, resultVariant, safeDecodeSegment, statusVariant } from "@/lib/utils";
 import { useAppShell } from "@/state/app-shell-context";
@@ -70,6 +71,11 @@ export default function RunDetailPage() {
                         <CardDescription className="mt-2 font-mono text-xs">{runId}</CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        {run.data && !isTerminalRunStatus(run.data.status) && (
+                            <Link href={`/runs/${encodeURIComponent(runId)}/live`}>
+                                <Button type="button">Watch live</Button>
+                            </Link>
+                        )}
                         <Button type="button" variant="outline" onClick={() => setReviewingRunId(runId)}>
                             <Boxes size={14} /> Review in modules
                         </Button>

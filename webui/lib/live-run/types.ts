@@ -1,19 +1,12 @@
 /**
- * Live-run SSE event contract — mirrors Zion-Server's
- * `GET /api/v1/runs/{run_id}/stream` event payloads (see
- * Zion-Server/src/http/HttpServer.cc + services/RunService.cc).
+ * The events of `GET /api/v1/runs/{run_id}/stream`, as described in
+ * Zion-Server/docs:
+ *   - `run.start`    : { run: Run, modules: string[] }, repeated when the status changes
+ *   - `result`       : one result, with its fields at the top level
+ *   - `run.complete` : { run: Run, total: number }
  *
- * The server serialises run/result rows with the minimal util::ResultConvert
- * JSON serializer (no JsonCpp). Field shapes:
- *   - `run.start`      : { run: Run, modules: string[] }
- *   - `module.transition` : { module_id, state: "running" | "done" }
- *   - `result`         : a result row (see LiveResult)
- *   - `run.complete`    : { run: Run, total: number }
- *   - `flow.paused`    : "{}" (the viewer's bounded queue dropped an event)
- *
- * On (re)connect the server replays current state: one run.start + a result
- * event per already-landed top-level row. The client dedups result events by
- * id (high-water mark) so a reconnect resumes without duplication.
+ * On every connect the server replays run.start and the stored results, so the
+ * reducer keeps one result per id.
  */
 
 export type RunStatus =
@@ -66,12 +59,6 @@ export interface RunStartEvent {
   modules: string[];
 }
 
-export interface ModuleTransitionEvent {
-  type: "module.transition";
-  module_id: string;
-  state: "pending" | "running" | "done";
-}
-
 export type ResultEvent = {
   type: "result";
   // All LiveResult fields are spread at the top level of the payload.
@@ -83,16 +70,10 @@ export interface RunCompleteEvent {
   total: number;
 }
 
-export interface FlowPausedEvent {
-  type: "flow.paused";
-}
-
 export type LiveRunEvent =
   | RunStartEvent
-  | ModuleTransitionEvent
   | ResultEvent
-  | RunCompleteEvent
-  | FlowPausedEvent;
+  | RunCompleteEvent;
 
 export type ModuleState = "pending" | "running" | "done";
 
@@ -106,7 +87,6 @@ export interface LiveRunState {
   seenResultIds: Set<string>;
   terminal: boolean;
   terminalStatus: RunStatus | null;
-  flowPaused: boolean;
   lastEventSeq: number;
 }
 
