@@ -54,12 +54,8 @@ export function useLiveRunStream(runId: string): UseLiveRunStreamResult {
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    if (!runId) {
-      setConnection("closed");
-      return;
-    }
+    if (!runId) return;
 
-    setConnection("connecting");
     const es = new EventSource(apiUrl(`/api/v1/runs/${encodeURIComponent(runId)}/stream`));
     esRef.current = es;
 
@@ -77,8 +73,11 @@ export function useLiveRunStream(runId: string): UseLiveRunStreamResult {
     return () => {
       es.close();
       esRef.current = null;
+      // The next run starts out connecting.
+      setConnection("connecting");
     };
   }, [runId]);
 
-  return { state, connection };
+  // Without a run there is no stream to wait for.
+  return { state, connection: runId ? connection : "closed" };
 }
