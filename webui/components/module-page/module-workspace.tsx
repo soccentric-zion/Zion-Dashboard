@@ -198,9 +198,11 @@ export function ModuleWorkspace({ module, openTestId = null }: {
       ...row,
       t: new Date(row.ts).toLocaleTimeString(),
     }));
-    if (mode !== "monitoring" && mode !== "long_run") return all;
+    // While the shown run is going the chart follows the last minute; a finished run is shown whole.
+    const following = isRunning && selectedRunId === activeRunId;
+    if (!following || (mode !== "monitoring" && mode !== "long_run")) return all;
     return all.filter((row) => now - row.ts <= 60_000);
-  }, [viewResults, measurement, mode, now]);
+  }, [viewResults, measurement, mode, now, isRunning, selectedRunId, activeRunId]);
 
   const viewLatest = viewResults[0] ?? null;
 
@@ -463,7 +465,7 @@ export function ModuleWorkspace({ module, openTestId = null }: {
                                     </LineChart>
                                   </ResponsiveContainer>
                                 ) : (
-                                  <div className="grid h-full place-items-center text-sm text-muted-foreground">No numeric samples in the last minute.</div>
+                                  <div className="grid h-full place-items-center text-sm text-muted-foreground">No numeric samples.</div>
                                 )}
                               </div>
                             )}
