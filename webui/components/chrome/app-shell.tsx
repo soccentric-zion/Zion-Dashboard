@@ -254,7 +254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {runError && (
-        <div className="sticky top-[var(--shell-header-height)] z-20 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+        <div className="top-[var(--shell-header-height)] z-20 md:sticky border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
           {runError}
         </div>
       )}
@@ -269,7 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onRegisterSearchFocus={registerModuleSearchFocus}
         />
 
-        <main className="min-h-[calc(100vh-var(--shell-header-height))] flex-1 overflow-auto p-5">{children}</main>
+        <main className="min-h-[calc(100vh-var(--shell-header-height))] min-w-0 flex-1 overflow-auto p-3 md:p-5">{children}</main>
       </div>
 
       <HelpShortcutsDialog open={showHelp} onClose={() => setShowHelp(false)} />

@@ -213,7 +213,7 @@ export default function DashboardPage() {
                             Single-target operator view for module inventory, run state, recent evidence, logs, and system identity.
                         </CardDescription>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Link href="/modules"><Button type="button" variant="outline">All modules <ArrowRight size={16} /></Button></Link>
                         <Link href="/runs"><Button type="button" variant="outline">Run history <Activity size={16} /></Button></Link>
                         <Link href="/logs"><Button type="button" variant="secondary">Logs <FileText size={16} /></Button></Link>
@@ -428,7 +428,7 @@ export default function DashboardPage() {
             </section>
 
             {/* ── Main layout ── */}
-            <section className="grid gap-4 xl:grid-cols-[1.4fr_0.9fr]">
+            <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_0.9fr]">
                 <Card>
                     <CardHeader>
                         <CardTitle>Module Inventory</CardTitle>

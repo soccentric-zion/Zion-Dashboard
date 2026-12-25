@@ -581,7 +581,7 @@ export default function AiLlmPage() {
     };
 
     return (
-        <div className="-m-5 flex h-[calc(100vh-var(--shell-header-height))] overflow-hidden">
+        <div className="-m-3 md:-m-5 flex h-[calc(100vh-var(--shell-header-height))] overflow-hidden">
             <RunContextPanel
                 runs={runs}
                 selectedId={selectedRunId}

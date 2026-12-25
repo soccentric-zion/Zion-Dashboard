@@ -67,7 +67,7 @@ export function TopBar({
   const elapsedLabel = runningSince ? formatElapsed((now - runningSince) / 1000) : "00:00";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60">
+    <header className="top-0 z-30 md:sticky border-b border-border bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60">
       {/* Primary bar */}
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-5">
         {/* Brand */}
