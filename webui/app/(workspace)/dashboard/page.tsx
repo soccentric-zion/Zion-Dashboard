@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getGlobalLogs, getModules, getRuns, getRunResults, getTarget } from "@/lib/api";
+import { getGlobalLogs, getHealth, getModules, getRuns, getRunResults, getTarget } from "@/lib/api";
 import { modulesForOfflineDisplay, testsForModule, writeCachedModules } from "@/lib/modules/catalog";
 import { statusVariant } from "@/lib/utils";
 import { useModuleSwitches } from "@/lib/modules/switches";
@@ -106,6 +106,7 @@ export default function DashboardPage() {
     const [chartPrefs] = useState(() => readChartPrefs());
     const runHistoryLimit = chartPrefs.rollingWindowHours === 1 ? 5 : chartPrefs.rollingWindowHours === 24 ? 20 : 15;
     const target = useQuery({ queryKey: ["target"], queryFn: getTarget, retry: 1, refetchInterval: 15_000 });
+    const health = useQuery({ queryKey: ["health"], queryFn: getHealth }); // polled by the app shell
     const liveModules = useQuery({ queryKey: ["modules"], queryFn: getModules });
     const runs = useQuery({ queryKey: ["runs", "dashboard"], queryFn: () => getRuns({ limit: 20 }), refetchInterval: 15_000, enabled: serverOnline !== false });
     const logs = useQuery({ queryKey: ["logs", "dashboard"], queryFn: () => getGlobalLogs({ limit: 8 }), refetchInterval: 15_000, enabled: serverOnline !== false });
@@ -312,7 +313,7 @@ export default function DashboardPage() {
                     >
                         <CardHeader className="pb-2">
                             <CardDescription>Server version</CardDescription>
-                            <CardTitle className="flex items-center gap-2 text-xl"><Server size={22} />{serverOnline ? (liveModules.data ? "Online" : "—") : "Offline"}</CardTitle>
+                            <CardTitle className="flex items-center gap-2 text-xl"><Server size={22} />{serverOnline ? (health.data?.version ?? "—") : "Offline"}</CardTitle>
                         </CardHeader>
                         <CardContent className="pt-0 text-xs text-muted-foreground font-mono">
                             {target.data?.hal_version ? `HAL ${target.data.hal_version}` : target.data?.client_version ? `Client ${target.data.client_version}` : "No version info"}
