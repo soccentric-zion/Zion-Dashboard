@@ -14,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { getModules, getRuns, getRunResults } from "@/lib/api";
 import { modulesForOfflineDisplay, writeCachedModules } from "@/lib/modules/catalog";
 import { PLATFORM_SLUG } from "@/lib/platform";
+import { verdictOf, type Verdict } from "@/lib/results";
 
 interface ModuleSummary {
     lastRun: string; // ISO timestamp of the most recent test result
-    anyFailed: boolean;
+    verdict: Verdict;
 }
 
 function formatRunTime(iso: string): string {
@@ -79,16 +80,16 @@ function ModulesContent() {
     const moduleSummary = useMemo((): Record<string, ModuleSummary> => {
         if (!latestResultsData?.results) return {};
         const map: Record<string, ModuleSummary> = {};
+        const statuses: Record<string, string[]> = {};
         for (const result of latestResultsData.results) {
             const mid = result.module_id;
             if (!mid) continue;
-            const failed = result.status?.toLowerCase().includes("fail") || result.status?.toLowerCase().includes("error");
-            if (!map[mid]) {
-                map[mid] = { lastRun: result.timestamp, anyFailed: failed };
-            } else {
-                if (failed) map[mid].anyFailed = true;
-                if (result.timestamp > map[mid].lastRun) map[mid].lastRun = result.timestamp;
-            }
+            (statuses[mid] ??= []).push(result.status);
+            const lastRun = map[mid]?.lastRun ?? result.timestamp;
+            map[mid] = {
+                lastRun: result.timestamp > lastRun ? result.timestamp : lastRun,
+                verdict: verdictOf(statuses[mid]),
+            };
         }
         return map;
     }, [latestResultsData]);
@@ -120,7 +121,7 @@ function ModulesContent() {
         const q = search.trim().toLowerCase();
         let base = modules;
         if (urlFilter === "disabled") base = base.filter((m) => moduleEnabled[m.id] === false);
-        else if (urlFilter === "failed") base = base.filter((m) => moduleSummary[m.id]?.anyFailed);
+        else if (urlFilter === "failed") base = base.filter((m) => moduleSummary[m.id]?.verdict === "failed");
         if (!q) return base;
         return base.filter(
             (m) =>
@@ -223,8 +224,8 @@ function ModulesContent() {
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     {!enabled && <Badge variant="destructive">Disabled</Badge>}
                                                     {summary && (
-                                                        <Badge variant={summary.anyFailed ? "destructive" : "success"}>
-                                                            {summary.anyFailed ? "Test failed" : "Test passed"}
+                                                        <Badge variant={summary.verdict === "failed" ? "destructive" : summary.verdict === "passed" ? "success" : "secondary"}>
+                                                            {summary.verdict === "failed" ? "Test failed" : summary.verdict === "passed" ? "Test passed" : "Tests skipped"}
                                                         </Badge>
                                                     )}
                                                 </div>

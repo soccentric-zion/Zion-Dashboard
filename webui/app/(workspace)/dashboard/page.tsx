@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getGlobalLogs, getModules, getRuns, getRunResults, getTarget } from "@/lib/api";
 import { modulesForOfflineDisplay, testsForModule, writeCachedModules } from "@/lib/modules/catalog";
 import { statusVariant } from "@/lib/utils";
+import { outcomeOf, verdictOf, type Verdict } from "@/lib/results";
 import { useAppShell } from "@/state/app-shell-context";
 import { PLATFORM_SLUG } from "@/lib/platform";
 import {
@@ -167,22 +168,20 @@ export default function DashboardPage() {
     const runResultStats = useMemo(() => {
         const results = latestResultsData?.results;
         if (!results?.length) return null;
-        const pass = results.filter((r) => r.status?.toLowerCase().includes("pass")).length;
-        const fail = results.filter((r) => r.status?.toLowerCase().includes("fail") || r.status?.toLowerCase().includes("error")).length;
+        const pass = results.filter((r) => outcomeOf(r.status) === "pass").length;
+        const fail = results.filter((r) => outcomeOf(r.status) === "fail").length;
         return { pass, fail, total: results.length };
     }, [latestResultsData]);
 
     // Per-module result status from latest run
     const moduleResultStatus = useMemo(() => {
-        const map: Record<string, { anyFailed: boolean }> = {};
+        const statuses: Record<string, string[]> = {};
         for (const r of latestResultsData?.results ?? []) {
-            if (!r.module_id) continue;
-            if (!map[r.module_id]) map[r.module_id] = { anyFailed: false };
-            if (r.status?.toLowerCase().includes("fail") || r.status?.toLowerCase().includes("error")) {
-                map[r.module_id].anyFailed = true;
-            }
+            if (r.module_id) (statuses[r.module_id] ??= []).push(r.status);
         }
-        return map;
+        return Object.fromEntries(
+            Object.entries(statuses).map(([id, list]) => [id, verdictOf(list)]),
+        ) as Record<string, Verdict>;
     }, [latestResultsData]);
 
     const resultBreakdown = useMemo(() => {
@@ -487,7 +486,9 @@ export default function DashboardPage() {
                                             <TableCell className="text-sm">{testCount}</TableCell>
                                             <TableCell>
                                                 {result ? (
-                                                    result.anyFailed
+                                                    result === "skipped"
+                                                        ? <span className="text-xs text-muted-foreground">Skipped</span>
+                                                        : result === "failed"
                                                         ? <span className="flex items-center gap-1 text-xs text-destructive"><XCircle size={13} />Failed</span>
                                                         : <span className="flex items-center gap-1 text-xs text-success"><CheckCircle2 size={13} />Passed</span>
                                                 ) : (

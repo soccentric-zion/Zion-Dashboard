@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { OneShotVerdict } from "@/components/module-page/one-shot-verdict";
 import { getRunResults, getRuns } from "@/lib/api";
 import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog";
 import { parseSsePayload, openSse } from "@/lib/sse";
@@ -550,22 +551,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                             )}
 
                             {/* Single-shot result */}
-                            {mode === "single_shot" && viewLatest && (
-                              <div className={cn(
-                                "mb-4 rounded-lg border p-3 text-center",
-                                viewLatest.status?.toLowerCase() === "pass"
-                                  ? "border-success/50 bg-success/10"
-                                  : "border-destructive/50 bg-destructive/10",
-                              )}>
-                                <div className="text-xs text-muted-foreground">Most recent one-shot</div>
-                                <div className="mt-1 text-3xl font-bold">
-                                  {viewLatest.status.charAt(0).toUpperCase() + viewLatest.status.slice(1).toLowerCase()}
-                                </div>
-                                <div className="mt-1 text-xs text-muted-foreground">
-                                  {formatClock(viewLatest.timestamp)} · {formatDuration(viewLatest.duration_ns)}
-                                </div>
-                              </div>
-                            )}
+                            {mode === "single_shot" && viewLatest && <OneShotVerdict result={viewLatest} />}
 
                             {/* Results mini-table */}
                             <div className="mb-4 overflow-auto rounded-lg border border-border">
