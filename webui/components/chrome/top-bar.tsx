@@ -44,12 +44,14 @@ export function TopBar({
   isRunning,
   runningSince,
   onStartStop,
+  startBlocked,
 }: {
   mode: ExecutionMode;
   setMode: (mode: ExecutionMode) => void;
   isRunning: boolean;
   runningSince: number | null;
   onStartStop: () => void;
+  startBlocked?: string;
 }) {
   const { serverOnline } = useAppShell();
   const [now, setNow] = useState(() => Date.now());
@@ -107,7 +109,7 @@ export function TopBar({
         <div className="flex items-center gap-3">
           <ModeSwitcher mode={mode} onChange={setMode} disabled={isRunning} />
           <Separator orientation="vertical" className="h-5" />
-          <StartStopButton isRunning={isRunning} elapsedLabel={elapsedLabel} onClick={onStartStop} />
+          <StartStopButton isRunning={isRunning} elapsedLabel={elapsedLabel} disabledReason={isRunning ? undefined : startBlocked} onClick={onStartStop} />
           <Separator orientation="vertical" className="h-5" />
           <ConnectionIndicator online={serverOnline === true} />
         </div>

@@ -23,7 +23,7 @@ import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog
 import { parseSsePayload, openSse } from "@/lib/sse";
 import type { ExecutionMode, ModuleInfo, Run, RunEventState, TestResult } from "@/lib/types/api";
 import { useAppShell } from "@/state/app-shell-context";
-import { PLATFORM_SLUG } from "@/lib/platform";
+import { setModuleOn, testPlanKey, useModuleSwitches } from "@/lib/modules/switches";
 import { runsForModule } from "@/lib/module-runs";
 
 function numericMetricFromResult(result: TestResult): number | null {
@@ -55,27 +55,13 @@ function toChartRows(results: TestResult[]) {
 
 type TestPlanState = Record<string, { enabled: boolean }>;
 
-function testPlanStorageKey(moduleId: string): string {
-  return `${PLATFORM_SLUG}.module-tests.${moduleId}`;
-}
-
-function moduleEnabledStorageKey(moduleId: string): string {
-  return `${PLATFORM_SLUG}.module-enabled.${moduleId}`;
-}
-
-function loadModuleEnabled(moduleId: string): boolean {
-  if (typeof window === "undefined") return true;
-  const raw = window.localStorage.getItem(moduleEnabledStorageKey(moduleId));
-  return raw === null ? true : raw === "true";
-}
-
 function initialTestPlan(moduleId: string, tests: ModuleTestDefinition[]): TestPlanState {
   const defaults: TestPlanState = Object.fromEntries(tests.map((test) => [test.id, { enabled: true }]));
 
   if (typeof window === "undefined") return defaults;
 
   try {
-    const raw = window.localStorage.getItem(testPlanStorageKey(moduleId));
+    const raw = window.localStorage.getItem(testPlanKey(moduleId));
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as TestPlanState;
     return Object.fromEntries(
@@ -112,7 +98,8 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   const [now, setNow] = useState(() => Date.now());
   const moduleTests = useMemo(() => testsForModule(module), [module]);
   const [testPlan, setTestPlan] = useState<TestPlanState>(() => initialTestPlan(module.id, moduleTests));
-  const [moduleEnabled, setModuleEnabled] = useState<boolean>(() => loadModuleEnabled(module.id));
+  const isModuleOn = useModuleSwitches();
+  const moduleEnabled = isModuleOn(module.id);
   const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
   const selectTest = (id: string) => setSelectedTestId((prev) => (prev === id ? null : id));
 
@@ -196,16 +183,12 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   }, [isRunning]);
 
   useEffect(() => {
-    window.localStorage.setItem(testPlanStorageKey(module.id), JSON.stringify(testPlan));
+    window.localStorage.setItem(testPlanKey(module.id), JSON.stringify(testPlan));
   }, [module.id, testPlan]);
-
-  useEffect(() => {
-    window.localStorage.setItem(moduleEnabledStorageKey(module.id), String(moduleEnabled));
-  }, [module.id, moduleEnabled]);
 
   const toggleModuleEnabled = () => {
     if (isRunning) return;
-    setModuleEnabled((prev) => !prev);
+    setModuleOn(module.id, !moduleEnabled);
   };
 
   const setTestEnabled = (testId: string, enabled: boolean) => {

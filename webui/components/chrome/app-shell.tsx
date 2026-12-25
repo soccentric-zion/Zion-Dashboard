@@ -1,9 +1,11 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createConfig, createRun, cancelRun } from "@/lib/api";
+import { createConfig, createRun, cancelRun, getModules } from "@/lib/api";
+import { useModuleSwitches } from "@/lib/modules/switches";
+import { planRun } from "@/lib/run-plan";
 import type { ExecutionMode } from "@/lib/types/api";
 import { HelpShortcutsDialog } from "@/components/chrome/help-shortcuts-dialog";
 import { Sidebar } from "@/components/chrome/sidebar";
@@ -31,6 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeModuleSelection,
     registerModuleSearchFocus,
     focusModuleSearch,
+    serverOnline,
   } = useAppShell();
   const [search, setSearch] = useState("");
   const [runningSince, setRunningSince] = useState<number | null>(null);
@@ -41,22 +44,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const { data: liveModules } = useQuery({ queryKey: ["modules"], queryFn: getModules });
+  useModuleSwitches(); // re-plan when a module is switched on or off
+  const plan = () =>
+    planRun({
+      pathname,
+      mode,
+      selection: activeModuleSelection,
+      modules: liveModules ?? [],
+      storage: typeof window === "undefined" ? { getItem: () => null } : window.localStorage,
+    });
+  const startBlocked = serverOnline === false ? "The server is offline." : plan().blocked;
+
   const runMutation = useMutation({
     mutationFn: async () => {
       if (!activeRunId) {
-        if (!activeModuleSelection || activeModuleSelection.enabledTestNames.length === 0) {
-          throw new Error("Select a module and enable at least one HAL test before starting a run.");
-        }
+        const { modules, blocked } = plan();
+        if (blocked) throw new Error(blocked);
 
         let config;
         try {
           config = await createConfig({
-            name: `${activeModuleSelection.moduleName} ${mode}`,
+            name: `${modules.length === 1 ? modules[0].moduleName : `${modules.length} modules`} ${mode}`,
             description: JSON.stringify(
-              {
-                module_id: activeModuleSelection.moduleId,
-                enabled_test_names: activeModuleSelection.enabledTestNames,
-              },
+              modules.map((m) => ({ module_id: m.moduleId, enabled_test_names: m.enabledTestNames })),
               null,
               2,
             ),
@@ -65,13 +76,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               source: "webui",
               execution_mode: mode,
             },
-            modules: [
-              {
-                module_id: activeModuleSelection.moduleId,
-                config_type_url: activeModuleSelection.configTypeUrl,
-                config: activeModuleSelection.moduleConfig,
-              },
-            ],
+            modules: modules.map((m) => ({
+              module_id: m.moduleId,
+              config_type_url: m.configTypeUrl,
+              config: m.moduleConfig,
+            })),
           });
         } catch (err) {
           throw new Error(`Failed to create config: ${err instanceof Error ? err.message : String(err)}`);
@@ -152,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
 
       if (event.key === " ") {
+        if (tag === "BUTTON" || tag === "A" || target?.getAttribute("role") === "button") return;
         event.preventDefault();
         runMutation.mutate();
         return;
@@ -202,6 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         isRunning={isRunning}
         runningSince={runningSince}
         onStartStop={() => runMutation.mutate()}
+        startBlocked={startBlocked}
       />
 
       {runError && (

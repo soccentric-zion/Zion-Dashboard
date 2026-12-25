@@ -5,18 +5,19 @@ import { cn } from "@/lib/utils";
 export function StartStopButton({
   isRunning,
   elapsedLabel,
-  disabled,
+  disabledReason,
   onClick,
 }: {
   isRunning: boolean;
   elapsedLabel: string;
-  disabled?: boolean;
+  disabledReason?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
+      disabled={Boolean(disabledReason)}
+      title={disabledReason}
       onClick={onClick}
       className={cn(
         "inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",

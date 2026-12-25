@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getModules, getRuns, getRunResults } from "@/lib/api";
 import { modulesForOfflineDisplay, writeCachedModules } from "@/lib/modules/catalog";
-import { PLATFORM_SLUG } from "@/lib/platform";
+import { setModuleOn, useModuleSwitches } from "@/lib/modules/switches";
 import { verdictOf, type Verdict } from "@/lib/results";
 
 interface ModuleSummary {
@@ -29,19 +29,6 @@ function formatRunTime(iso: string): string {
         hour: "2-digit",
         minute: "2-digit",
     });
-}
-
-const MODULE_ENABLED_PREFIX = `${PLATFORM_SLUG}.module-enabled.`;
-
-function loadAllModuleEnabled(moduleIds: string[]): Record<string, boolean> {
-    return Object.fromEntries(
-        moduleIds.map((id) => {
-            const raw = typeof window !== "undefined"
-                ? window.localStorage.getItem(MODULE_ENABLED_PREFIX + id)
-                : null;
-            return [id, raw === null ? true : raw === "true"];
-        }),
-    );
 }
 
 function ModulesContent() {
@@ -95,27 +82,16 @@ function ModulesContent() {
     }, [latestResultsData]);
 
     const [search, setSearch] = useState("");
-    const [moduleEnabledOverrides, setModuleEnabledOverrides] = useState<Record<string, boolean>>({});
-
     const searchParams = useSearchParams();
     const urlFilter = searchParams.get("filter") ?? ""; // "disabled" | "failed" | ""
 
-    const storedModuleEnabled = useMemo(() => loadAllModuleEnabled(modules.map((m) => m.id)), [modules]);
+    const isModuleOn = useModuleSwitches();
     const moduleEnabled = useMemo(
-        () => ({ ...storedModuleEnabled, ...moduleEnabledOverrides }),
-        [moduleEnabledOverrides, storedModuleEnabled],
+        () => Object.fromEntries(modules.map((m) => [m.id, isModuleOn(m.id)])),
+        [modules, isModuleOn],
     );
 
-    const toggleEnabled = (id: string) => {
-        const nextValue = !(moduleEnabled[id] ?? true);
-        setModuleEnabledOverrides((prev) => {
-            const next = { ...prev, [id]: nextValue };
-            if (typeof window !== "undefined") {
-                window.localStorage.setItem(MODULE_ENABLED_PREFIX + id, String(nextValue));
-            }
-            return next;
-        });
-    };
+    const toggleEnabled = (id: string) => setModuleOn(id, !isModuleOn(id));
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
