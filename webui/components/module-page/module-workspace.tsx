@@ -27,6 +27,7 @@ import type { ExecutionMode, ModuleInfo, Run, TestResult } from "@/lib/types/api
 import { useAppShell } from "@/state/app-shell-context";
 import { setModuleOn, testPlanKey, useModuleSwitches } from "@/lib/modules/switches";
 import { runsForModule } from "@/lib/module-runs";
+import { newestFirst } from "@/lib/results";
 
 type TestPlanState = Record<string, { enabled: boolean }>;
 
@@ -56,7 +57,11 @@ function modeLabel(mode: ExecutionMode): string {
 
 
 
-export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
+export function ModuleWorkspace({ module, openTestId = null }: {
+  module: ModuleInfo;
+  /** A test whose row starts out expanded. */
+  openTestId?: string | null;
+}) {
   const {
     mode,
     isRunning,
@@ -72,7 +77,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   const [testPlan, setTestPlan] = useState<TestPlanState>(() => initialTestPlan(module.id, moduleTests));
   const isModuleOn = useModuleSwitches();
   const moduleEnabled = isModuleOn(module.id);
-  const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
+  const [selectedTestId, setSelectedTestId] = useState<string | null>(openTestId);
   const selectTest = (id: string) => setSelectedTestId((prev) => (prev === id ? null : id));
 
   const { data: runsData } = useQuery({
@@ -92,7 +97,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
 
   const { data: selectedResultsData } = useQuery({
     queryKey: ["run-results", selectedRunId, module.id],
-    queryFn: () => getRunResults(selectedRunId as string, { moduleId: module.id, limit: 500 }),
+    queryFn: () => getRunResults(selectedRunId as string, { moduleId: module.id, limit: 10_000 }),
     enabled: Boolean(selectedRunId) && serverOnline !== false,
     refetchInterval: isRunning ? 5000 : false,
     retry: 0,
@@ -158,25 +163,23 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     return () => setActiveModuleSelection(null);
   }, [setActiveModuleSelection]);
 
+  // Newest first: the first one of a test is its latest result.
   const mergedResults = useMemo(() => {
     const stored = selectedResultsData?.results ?? [];
     // Another run is being looked at: leave the live one out.
-    if (!activeRunId || selectedRunId !== activeRunId) return stored;
+    if (!activeRunId || selectedRunId !== activeRunId) return newestFirst(stored);
     const known = new Set(stored.map((r) => r.id));
     const live = liveRun.results
       .filter((r) => r.run_id === activeRunId && r.module_id === module.id && !known.has(r.id))
       .map((r) => plainResult(r as unknown as TestResult));
-    return [...live, ...stored];
+    return newestFirst([...live, ...stored]);
   }, [activeRunId, liveRun.results, module.id, selectedResultsData?.results, selectedRunId]);
 
   // Latest result per test_id for inline status
   const testLatestResult = useMemo(() => {
     const map: Record<string, TestResult> = {};
     for (const r of mergedResults) {
-      if (!r.test_id) continue;
-      if (!map[r.test_id] || r.timestamp > map[r.test_id].timestamp) {
-        map[r.test_id] = r;
-      }
+      if (r.test_id) map[r.test_id] ??= r;
     }
     return map;
   }, [mergedResults]);

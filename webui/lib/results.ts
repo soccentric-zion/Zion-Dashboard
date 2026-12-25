@@ -17,3 +17,8 @@ export function verdictOf(statuses: string[]): Verdict {
     if (outcomes.includes("fail")) return "failed";
     return outcomes.includes("pass") ? "passed" : "skipped";
 }
+
+/** A copy with the newest result first. */
+export function newestFirst<T extends { timestamp: string }>(results: T[]): T[] {
+    return [...results].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+}
