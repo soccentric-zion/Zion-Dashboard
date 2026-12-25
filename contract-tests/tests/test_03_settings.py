@@ -8,10 +8,6 @@ from conftest import Board
 pytestmark = pytest.mark.settings
 
 
-# SettingsController reads and writes through Drogon's own database client, which
-# the server never sets up: the PUT answers 200 and saves nothing. Strict, so this
-# mark has to be removed once the server is fixed.
-@pytest.mark.xfail(strict=True, reason="the server does not save retention settings")
 def test_retention_round_trip(http: httpx.Client) -> None:
     original = http.get("/api/v1/settings/retention").json()
     # The settings page reads these exact keys.
