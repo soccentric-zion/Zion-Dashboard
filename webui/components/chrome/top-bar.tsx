@@ -69,7 +69,7 @@ export function TopBar({
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60">
       {/* Primary bar */}
-      <div className="flex h-14 items-center justify-between px-5">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-5">
         {/* Brand */}
         <Link
           href="/dashboard"
@@ -82,7 +82,7 @@ export function TopBar({
         </Link>
 
         {/* Nav links — desktop */}
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-1 2xl:flex" aria-label="Primary navigation">
           {NAV_ITEMS.map(({ href, label, icon: Icon, matchPrefix }) => {
             const active = matchPrefix ? pathname.startsWith(matchPrefix) : pathname === href || pathname.startsWith(href + "/");
             return (
@@ -107,7 +107,7 @@ export function TopBar({
         </nav>
 
         {/* Controls */}
-        <div className="flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1">
           <ModeSwitcher mode={mode} onChange={setMode} disabled={isRunning} />
           <Separator orientation="vertical" className="h-5" />
           <StartStopButton isRunning={isRunning} elapsedLabel={elapsedLabel} disabledReason={isRunning ? undefined : startBlocked} onClick={onStartStop} />
@@ -126,7 +126,7 @@ export function TopBar({
       </div>
 
       {/* Mobile nav strip */}
-      <nav className="flex items-center gap-1 overflow-x-auto border-t border-border/50 px-3 pb-1.5 pt-1 md:hidden" aria-label="Mobile navigation">
+      <nav className="flex items-center gap-1 overflow-x-auto border-t border-border/50 px-3 pb-1.5 pt-1 2xl:hidden" aria-label="Mobile navigation">
         {NAV_ITEMS.map(({ href, label, icon: Icon, matchPrefix }) => {
           const active = matchPrefix ? pathname.startsWith(matchPrefix) : pathname === href || pathname.startsWith(href + "/");
           return (
