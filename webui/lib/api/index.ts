@@ -1,4 +1,5 @@
 import { fetchJson } from "@/lib/api/client";
+import { setToken } from "@/lib/auth";
 import { plainResult } from "@/lib/measurements";
 import type {
   ConfigsResponse,
@@ -13,6 +14,22 @@ import type {
   RunsResponse,
   TargetInfo,
 } from "@/lib/types/api";
+
+export async function login(username: string, password: string): Promise<void> {
+  const data = await fetchJson<{ token: string }>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+  setToken(data.token);
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetchJson("/api/v1/auth/logout", { method: "POST" });
+  } finally {
+    setToken(""); // log out here even when the server cannot be told
+  }
+}
 
 export async function getHealth(): Promise<HealthResponse> {
   return fetchJson<HealthResponse>("/api/v1/health");

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Boxes, History, Settings, Zap, Bot, BarChart2 } from "lucide-react";
+import { LayoutDashboard, Boxes, History, Settings, Zap, Bot, BarChart2, LogOut } from "lucide-react";
 import type { ExecutionMode } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
 import { ConnectionIndicator } from "@/components/chrome/connection-indicator";
@@ -11,6 +11,7 @@ import { ModeSwitcher } from "@/components/chrome/mode-switcher";
 import { StartStopButton } from "@/components/chrome/start-stop-button";
 import { Separator } from "@/components/ui/separator";
 import { useAppShell } from "@/state/app-shell-context";
+import { logout } from "@/lib/api";
 
 type NavItem = {
   href: string;
@@ -112,6 +113,15 @@ export function TopBar({
           <StartStopButton isRunning={isRunning} elapsedLabel={elapsedLabel} disabledReason={isRunning ? undefined : startBlocked} onClick={onStartStop} />
           <Separator orientation="vertical" className="h-5" />
           <ConnectionIndicator online={serverOnline === true} />
+          <button
+            type="button"
+            title="Log out"
+            aria-label="Log out"
+            onClick={() => void logout().catch(() => {})}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          >
+            <LogOut size={15} />
+          </button>
         </div>
       </div>
 

@@ -16,7 +16,7 @@ Zion-Dashboard is the operator-console repository for the Zion fleet-management 
 | 2 | Package lock and dependency management | Implemented | Lockfile consistency not verified | [ ] Manual verification required |
 | 3 | Zion-Server REST API integration | Partial | Contract-test directory and API inventory present | [ ] Manual verification required |
 | 4 | Server-sent-event integration | Partial | API inventory documents SSE; UI unknown | [ ] Manual verification required |
-| 5 | Operator authentication/session flow | Unknown | Coverage not established | [ ] Manual verification required |
+| 5 | Operator authentication/session flow | Implemented: login page, token on every call and stream, log out | Unit tests; checked in a browser against a local Server | [ ] Manual verification required |
 | 6 | Device/fleet overview | Unknown | Source-level screen review required | [ ] Manual verification required |
 | 7 | Runs, results, logs, and live tails | Partial | Contract scope unknown | [ ] Manual verification required |
 | 8 | OTA and device-operation controls | Removed: Zion-OTA-Agent does updates | Test checks the screens are gone | Not applicable |

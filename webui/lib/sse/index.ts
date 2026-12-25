@@ -1,4 +1,5 @@
 import { apiUrl } from "@/lib/api/client";
+import { getToken } from "@/lib/auth";
 
 /**
  * Open an SSE stream to a relative path on the platform server.
@@ -9,7 +10,10 @@ import { apiUrl } from "@/lib/api/client";
  * opt-in way to surface connection state to the UI.
  */
 export function openSse(path: string): EventSource {
-  const source = new EventSource(apiUrl(path));
+  // EventSource cannot send headers, so the token goes in the address.
+  const token = getToken();
+  const query = token ? `?access_token=${encodeURIComponent(token)}` : "";
+  const source = new EventSource(apiUrl(path) + query);
 
   // Dev-mode observability: surface a warning when the browser reports an
   // error event so a 401/403/network-unreachable shows up in the console
