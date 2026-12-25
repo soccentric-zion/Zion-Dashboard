@@ -21,7 +21,7 @@ describe("watching a run", () => {
         await vi.advanceTimersByTimeAsync(45);
         expect(onOver).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(100);
-        expect(onOver).toHaveBeenCalledExactlyOnceWith("completed");
+        expect(onOver.mock.calls).toEqual([["completed"]]);
         expect(getStatus).toHaveBeenCalledTimes(6);
     });
 
@@ -29,7 +29,7 @@ describe("watching a run", () => {
         const onOver = vi.fn();
         watchRun(answers("API 404: run not found"), onOver, 10);
         await vi.advanceTimersByTimeAsync(0);
-        expect(onOver).toHaveBeenCalledExactlyOnceWith("deleted");
+        expect(onOver.mock.calls).toEqual([["deleted"]]);
 
         const getStatus = answers("running");
         watchRun(getStatus, onOver, 10)();
