@@ -6,8 +6,6 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/settings/general", label: "General" },
-  { href: "/settings/ota-host", label: "OTA - Host" },
-  { href: "/settings/ota-device", label: "OTA - Device" },
 ];
 
 export function SettingsTabs() {

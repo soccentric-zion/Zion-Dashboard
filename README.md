@@ -19,7 +19,7 @@ Zion-Dashboard is the operator-console repository for the Zion fleet-management 
 | 5 | Operator authentication/session flow | Unknown | Coverage not established | [ ] Manual verification required |
 | 6 | Device/fleet overview | Unknown | Source-level screen review required | [ ] Manual verification required |
 | 7 | Runs, results, logs, and live tails | Partial | Contract scope unknown | [ ] Manual verification required |
-| 8 | OTA and device-operation controls | Unknown | Requirements/docs only at top level | [ ] Manual verification required |
+| 8 | OTA and device-operation controls | Removed: Zion-OTA-Agent does updates | Test checks the screens are gone | Not applicable |
 | 9 | Docker development/packaging support | Implemented | Container build not verified | [ ] Manual verification required |
 | 10 | Web UI audit and requirements documentation | Implemented | Documentation, not executable coverage | [ ] Manual verification required |
 

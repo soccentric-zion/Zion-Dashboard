@@ -96,22 +96,6 @@ export interface LogsResponse {
   total?: number;
 }
 
-export interface OtaUpgrade {
-  id: string;
-  status: string;
-  progress: number;
-  artifact_path: string;
-  artifact_hash: string;
-  from_version: string;
-  to_version: string;
-  created_at: string;
-  ended_at: string;
-}
-
-export interface OtaListResponse {
-  upgrades: OtaUpgrade[];
-}
-
 export interface RetentionSettings {
   retention_days: number;
   max_run_results: number;

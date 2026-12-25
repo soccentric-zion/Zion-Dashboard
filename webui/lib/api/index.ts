@@ -1,4 +1,4 @@
-import { apiUrl, fetchJson } from "@/lib/api/client";
+import { fetchJson } from "@/lib/api/client";
 import { plainResult } from "@/lib/measurements";
 import type {
   ConfigsResponse,
@@ -7,7 +7,6 @@ import type {
   HealthResponse,
   LogsResponse,
   ModuleInfo,
-  OtaListResponse,
   RetentionSettings,
   Run,
   RunResultsResponse,
@@ -71,25 +70,6 @@ export async function createRun(mode: ExecutionMode, configId = ""): Promise<Run
   });
 }
 
-export async function uploadOtaArtifact(file: File): Promise<unknown> {
-  const formData = new FormData();
-  formData.set("artifact", file);
-
-  const response = await fetch(apiUrl("/api/v1/ota/upload"), {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`OTA upload ${response.status}: ${body || response.statusText}`);
-  }
-
-  if (response.status === 204) return {};
-  return response.json() as Promise<unknown>;
-}
-
 export async function getRun(runId: string): Promise<Run> {
   return fetchJson<Run>(`/api/v1/runs/${runId}`);
 }
@@ -128,10 +108,6 @@ export async function getGlobalLogs(params?: {
   if (typeof params?.limit === "number") q.set("limit", String(params.limit));
   const suffix = q.toString() ? `?${q.toString()}` : "";
   return fetchJson<LogsResponse>(`/api/v1/logs${suffix}`);
-}
-
-export async function getOta(): Promise<OtaListResponse> {
-  return fetchJson<OtaListResponse>("/api/v1/ota");
 }
 
 export async function getRetentionSettings(): Promise<RetentionSettings> {

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ChevronRight, RefreshCw, Trash2 } from "lucide-react";
 import {
     getHealth, getModules, getRetentionSettings, getTarget,
-    updateRetentionSettings, uploadOtaArtifact,
+    updateRetentionSettings,
 } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,132 +121,6 @@ function usePref<T>(key: string, defaultValue: T): [T, (v: T) => void] {
     }, [key, defaultValue]);
 
     return [value, set];
-}
-
-// ─── OTA Host ────────────────────────────────────────────────────────────────
-
-function OtaHostCard() {
-    const steps = ["Uploading", "Verifying", "Applying", "Reloading"];
-    const [activeStep, setActiveStep] = useState(-1);
-    const [logs, setLogs] = useState<string[]>([]);
-    const [error, setError] = useState<string | null>(null);
-
-    async function handleFile(file: File) {
-        setError(null);
-        setLogs([`Selected ${file.name} (${file.size} bytes)`]);
-        setActiveStep(0);
-        try {
-            await uploadOtaArtifact(file);
-            setLogs((prev) => [...prev, "Upload accepted by server", "Waiting for server-side OTA status updates"]);
-            setActiveStep(1);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Upload failed");
-        }
-    }
-
-    return (
-        <Card className="self-start">
-            <CardHeader className="px-4 pb-2 pt-4">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">OTA — Host</CardTitle>
-                <CardDescription className="mt-0.5 text-xs">Upload a host update bundle to apply a server-side update.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 p-4">
-                <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/40 p-5 text-center transition-colors hover:bg-muted/60">
-                    <Upload size={18} className="mb-2 text-muted-foreground" />
-                    <span className="text-sm font-medium">Upload host bundle</span>
-                    <span className="mt-1 text-xs text-muted-foreground">Click to browse or drag &amp; drop</span>
-                    <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])} />
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                    {steps.map((step, i) => (
-                        <div key={step} className={clsx("rounded-lg border px-2 py-1.5 text-center text-xs",
-                            i <= activeStep ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground",
-                        )}>{step}</div>
-                    ))}
-                </div>
-                {error && <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-                {logs.length > 0 && (
-                    <details open>
-                        <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Logs</summary>
-                        <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 font-mono text-xs">{logs.join("\n")}</pre>
-                    </details>
-                )}
-            </CardContent>
-        </Card>
-    );
-}
-
-// ─── OTA Device ──────────────────────────────────────────────────────────────
-
-function OtaDeviceCard() {
-    const uploadSteps = ["Upload to server", "Transfer to device", "Landed in /tmp", "(Future) Trigger"];
-    const [source, setSource] = useState<"upload" | "fetch">("upload");
-    const [activeStep, setActiveStep] = useState(-1);
-    const [landedPath, setLandedPath] = useState<string | null>(null);
-    const [logs, setLogs] = useState<string[]>([]);
-    const [error, setError] = useState<string | null>(null);
-
-    async function handleFile(file: File) {
-        setError(null);
-        setLandedPath(null);
-        setLogs([`Selected ${file.name} (${file.size} bytes)`, "Uploading to server"]);
-        setActiveStep(0);
-        try {
-            await uploadOtaArtifact(file);
-            const path = `/tmp/${file.name}`;
-            setActiveStep(2);
-            setLandedPath(path);
-            setLogs((prev) => [...prev, "Server accepted image", `Transfer requested for ${path}`, "Update trigger not yet implemented"]);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Upload failed");
-        }
-    }
-
-    return (
-        <Card className="self-start">
-            <CardHeader className="px-4 pb-2 pt-4">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">OTA — Device</CardTitle>
-                <CardDescription className="mt-0.5 text-xs">Push a firmware image to the connected target device.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 p-4">
-                <div className="inline-flex gap-0.5 rounded-lg border border-border bg-muted p-0.5">
-                    <button type="button" onClick={() => setSource("upload")} className={clsx("rounded-md px-3 py-1.5 text-xs font-medium transition-colors", source === "upload" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>Upload image</button>
-                    <button type="button" onClick={() => setSource("fetch")} className={clsx("rounded-md px-3 py-1.5 text-xs font-medium transition-colors", source === "fetch" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>Fetch from server</button>
-                </div>
-                {source === "upload" ? (
-                    <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/40 p-5 text-center transition-colors hover:bg-muted/60">
-                        <Upload size={18} className="mb-2 text-muted-foreground" />
-                        <span className="text-sm font-medium">Upload target image</span>
-                        <span className="mt-1 text-xs text-muted-foreground">Server transfers image to device /tmp</span>
-                        <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])} />
-                    </label>
-                ) : (
-                    <div className="space-y-2 rounded-xl border border-border bg-muted/50 p-4 opacity-70">
-                        <span className="inline-flex rounded-full bg-yellow-500/20 px-2 py-0.5 text-xs font-semibold text-yellow-700 dark:text-yellow-300">Coming soon</span>
-                        <input disabled placeholder="https://updates.example/device.img" className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm opacity-60" />
-                        <button disabled className="rounded-lg bg-muted px-4 py-2 text-sm font-semibold text-muted-foreground">Fetch image</button>
-                    </div>
-                )}
-                <div className="grid grid-cols-2 gap-1.5">
-                    {uploadSteps.map((step, i) => (
-                        <div key={step} className={clsx("rounded-lg border px-2 py-1.5 text-xs",
-                            i <= activeStep && i < 3 ? "border-primary/50 bg-primary/10 text-primary"
-                                : i === 3 ? "border-border bg-muted/50 text-muted-foreground/50"
-                                    : "border-border bg-muted text-muted-foreground",
-                        )}>{step}</div>
-                    ))}
-                </div>
-                {landedPath && <p className="rounded-lg border border-green-500/40 bg-green-500/10 px-3 py-2 text-xs text-green-700 dark:text-green-300">Image on target at {landedPath}.</p>}
-                {error && <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-                {logs.length > 0 && (
-                    <details open>
-                        <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Logs</summary>
-                        <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 font-mono text-xs">{logs.join("\n")}</pre>
-                    </details>
-                )}
-            </CardContent>
-        </Card>
-    );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -528,12 +402,6 @@ export default function SettingsPage() {
                 } />
                 <Row label="Build date" value={process.env.NEXT_PUBLIC_BUILD_DATE ?? "—"} />
             </SectionCard>
-
-            {/* ── OTA Host ── */}
-            <OtaHostCard />
-
-            {/* ── OTA Device ── */}
-            <OtaDeviceCard />
         </div>
     );
 }
