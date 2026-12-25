@@ -7,6 +7,8 @@ import { createConfig, createRun, cancelRun, getModules, getRun } from "@/lib/ap
 import { watchRun } from "@/lib/live-run/watch";
 import { useModuleSwitches } from "@/lib/modules/switches";
 import { planRun } from "@/lib/run-plan";
+import { buildRunSettings, DEFAULT_RUN_SETTINGS } from "@/lib/run-settings";
+import { RunSettingsBar } from "@/components/chrome/run-settings-bar";
 import type { ExecutionMode } from "@/lib/types/api";
 import { HelpShortcutsDialog } from "@/components/chrome/help-shortcuts-dialog";
 import { Sidebar } from "@/components/chrome/sidebar";
@@ -55,12 +57,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       modules: liveModules ?? [],
       storage: typeof window === "undefined" ? { getItem: () => null } : window.localStorage,
     });
-  const startBlocked = serverOnline === false ? "The server is offline." : plan().blocked;
+  const [runSettings, setRunSettings] = useState(DEFAULT_RUN_SETTINGS);
+  const planned = plan();
+  // A condition on one test only makes sense when a single module runs.
+  const testNames = planned.modules.length === 1 ? planned.modules[0].enabledTestNames : [];
+  const settings = buildRunSettings(mode, runSettings, testNames);
+  const startBlocked =
+    serverOnline === false ? "The server is offline." : (planned.blocked ?? settings.error);
 
   const runMutation = useMutation({
     mutationFn: async () => {
       if (!activeRunId) {
-        const { modules, blocked } = plan();
+        const { modules } = planned;
+        const blocked = planned.blocked ?? settings.error;
         if (blocked) throw new Error(blocked);
 
         let config;
@@ -76,11 +85,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             common_config: {
               source: "webui",
               execution_mode: mode,
+              ...settings.common,
             },
             modules: modules.map((m) => ({
               module_id: m.moduleId,
               config_type_url: m.configTypeUrl,
               config: m.moduleConfig,
+              ...(settings.condition ? { condition: settings.condition } : {}),
             })),
           });
         } catch (err) {
@@ -230,6 +241,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onStartStop={() => runMutation.mutate()}
         startBlocked={startBlocked}
       />
+
+      {!planned.blocked && (
+        <RunSettingsBar
+          mode={mode}
+          settings={runSettings}
+          testNames={testNames}
+          disabled={isRunning}
+          error={settings.error}
+          onChange={setRunSettings}
+        />
+      )}
 
       {runError && (
         <div className="sticky top-[var(--shell-header-height)] z-20 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
