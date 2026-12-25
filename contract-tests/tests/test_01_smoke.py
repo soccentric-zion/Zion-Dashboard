@@ -1,40 +1,45 @@
-"""Contract: health, target info, and module listing."""
+"""Contract: health, login, and the module list."""
 from __future__ import annotations
 
-import pytest
 import httpx
+import pytest
+
+pytestmark = pytest.mark.smoke
 
 
-@pytest.mark.smoke
-def test_health_ok(http: httpx.Client) -> None:
-    r = http.get("/api/v1/health")
+def test_health_needs_no_login(server_url: str) -> None:
+    r = httpx.get(f"{server_url}/api/v1/health")
     assert r.status_code == 200
-    body = r.json()
-    assert "status" in body, f"Missing 'status' in health response: {body}"
+    assert r.json()["status"] == "ok"
+    assert r.json()["version"]  # shown on the dashboard
 
 
-@pytest.mark.smoke
-def test_modules_list_shape(http: httpx.Client) -> None:
+@pytest.mark.parametrize("path", ["/api/v1/runs", "/api/v1/modules", "/api/v1/logs"])
+def test_data_needs_a_login(server_url: str, path: str) -> None:
+    assert httpx.get(f"{server_url}{path}").status_code == 401
+
+
+def test_wrong_password_is_refused(server_url: str) -> None:
+    r = httpx.post(f"{server_url}/api/v1/auth/login",
+                   json={"username": "nobody", "password": "not-the-password"})
+    assert r.status_code == 401
+
+
+def test_logout_ends_the_token(server_url: str, credentials: dict[str, str]) -> None:
+    token = httpx.post(f"{server_url}/api/v1/auth/login", json=credentials).json()["token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    assert httpx.get(f"{server_url}/api/v1/auth/me", headers=auth).status_code == 200
+    assert httpx.post(f"{server_url}/api/v1/auth/logout", headers=auth).status_code == 200
+    assert httpx.get(f"{server_url}/api/v1/auth/me", headers=auth).status_code == 401
+
+
+def test_modules(http: httpx.Client) -> None:
     r = http.get("/api/v1/modules")
     assert r.status_code == 200
-    body = r.json()
-    assert "modules" in body, f"Missing 'modules' key: {body}"
-    modules = body["modules"]
-    assert isinstance(modules, list)
-    if modules:
-        m = modules[0]
-        assert "id" in m, f"Module missing 'id': {m}"
-        assert "display_name" in m or "name" in m, f"Module missing name: {m}"
-
-
-@pytest.mark.smoke
-def test_module_detail(http: httpx.Client) -> None:
-    r = http.get("/api/v1/modules")
-    assert r.status_code == 200
-    modules = r.json().get("modules", [])
-    if not modules:
-        pytest.skip("No modules registered — cannot test module detail endpoint")
-    mid = modules[0]["id"]
-    r2 = http.get(f"/api/v1/modules/{mid}")
-    assert r2.status_code == 200
-    assert r2.json().get("id") == mid
+    modules = r.json()["modules"]
+    assert modules, "the server lists no modules"
+    for key in ("id", "name", "category", "config_type_url"):
+        assert key in modules[0]
+    one = http.get(f"/api/v1/modules/{modules[0]['id']}")
+    assert one.status_code == 200
+    assert one.json()["id"] == modules[0]["id"]

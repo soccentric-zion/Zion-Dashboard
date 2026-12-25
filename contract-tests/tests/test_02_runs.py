@@ -1,134 +1,62 @@
-"""Contract: run lifecycle — create, poll, cancel, and mode round-trip.
-
-The long_run / LONG_TERM mapping fix from Phase 5 is locked here:
-  POST {"mode":"long_run"} → GET run → mode field MUST be "long_run"
-"""
+"""Contract: a run from config to results."""
 from __future__ import annotations
 
-import time
-import pytest
+import uuid
+
 import httpx
+import pytest
+from conftest import Board
 
-VALID_MODES = ("single_shot", "long_run", "monitoring", "event")
-
-
-def _create_run(http: httpx.Client, mode: str) -> dict:
-    r = http.post("/api/v1/runs", json={"mode": mode})
-    assert r.status_code in (200, 201), f"create_run({mode}) returned {r.status_code}: {r.text}"
-    return r.json()
+pytestmark = pytest.mark.runs
 
 
-def _get_run(http: httpx.Client, run_id: str) -> dict:
-    r = http.get(f"/api/v1/runs/{run_id}")
-    assert r.status_code == 200, f"get_run({run_id}) returned {r.status_code}: {r.text}"
-    return r.json()
+@pytest.mark.parametrize("mode", ["single_shot", "long_run", "monitoring", "event"])
+def test_mode_round_trip(board: Board, mode: str) -> None:
+    run = board.run(mode, {"interval_ms": 500, "duration_ms": 1000, "run_forever": False})
+    assert run["mode"] == mode
+    assert board.get(run["id"])["mode"] == mode
+    board.wait(run["id"])
 
 
-@pytest.mark.runs
-def test_create_run_single_shot(http: httpx.Client) -> None:
-    run = _create_run(http, "single_shot")
-    assert "id" in run
-    assert run.get("mode") == "single_shot", f"Expected mode 'single_shot', got {run.get('mode')!r}"
-
-
-@pytest.mark.runs
-def test_mode_round_trip_long_run(http: httpx.Client) -> None:
-    """Phase 5 lock: 'long_run' must survive the REST round-trip unchanged."""
-    run = _create_run(http, "long_run")
-    run_id = run["id"]
-    fetched = _get_run(http, run_id)
-    assert fetched.get("mode") == "long_run", (
-        f"long_run mode was not preserved! Got: {fetched.get('mode')!r}\n"
-        "This regression was fixed in Phase 5 — check normalize_mode() in RunsController.cc"
+def test_run_keeps_its_selection_and_settings(board: Board) -> None:
+    run = board.run(
+        "event",
+        {"interval_ms": 200, "duration_ms": 1000, "run_forever": False},
+        condition={"expression": "temperature_c > 80"},
     )
+    selection = board.get(run["id"])["selection"]
+    assert selection["config_id"]
+    assert (selection["interval_ms"], selection["duration_ms"]) == (200, 1000)
+    assert selection["run_forever"] is False
+    assert selection["modules"][0]["module_id"] == "gpio"
+    assert selection["modules"][0]["condition"] == {"expression": "temperature_c > 80"}
 
 
-@pytest.mark.runs
-def test_mode_round_trip_monitoring(http: httpx.Client) -> None:
-    run = _create_run(http, "monitoring")
-    fetched = _get_run(http, run["id"])
-    assert fetched.get("mode") == "monitoring"
+def test_single_shot_finishes_with_results(board: Board) -> None:
+    run = board.run()
+    done = board.wait(run["id"])
+    assert done["status"] in ("completed", "failed")
+    body = board.http.get(f"/api/v1/runs/{run['id']}/results", params={"module_id": "gpio"}).json()
+    assert body["results"], "a finished run has no results"
+    first = body["results"][0]
+    for key in ("id", "module_id", "test_id", "status", "timestamp", "metrics", "monitoring"):
+        assert key in first
+    assert first["status"].isupper()
 
 
-@pytest.mark.runs
-def test_mode_round_trip_event(http: httpx.Client) -> None:
-    run = _create_run(http, "event")
-    fetched = _get_run(http, run["id"])
-    assert fetched.get("mode") == "event"
+def test_runs_list(board: Board) -> None:
+    run = board.run()
+    body = board.http.get("/api/v1/runs", params={"limit": 200}).json()
+    listed = next(r for r in body["runs"] if r["id"] == run["id"])
+    # A module page shows only the runs whose selection has that module.
+    assert listed["selection"]["modules"][0]["module_id"] == "gpio"
 
 
-@pytest.mark.runs
-def test_runs_list_includes_created_run(http: httpx.Client) -> None:
-    run = _create_run(http, "single_shot")
-    r = http.get("/api/v1/runs")
-    assert r.status_code == 200
-    ids = [r_["id"] for r_ in r.json().get("runs", [])]
-    assert run["id"] in ids, f"Created run {run['id']} not found in /runs list"
+def test_cancel(board: Board) -> None:
+    run = board.run("long_run", {"interval_ms": 200, "run_forever": True})
+    assert board.http.post(f"/api/v1/runs/{run['id']}/cancel").status_code == 200
+    assert board.wait(run["id"])["status"] == "cancelled"
 
 
-@pytest.mark.runs
-def test_run_results_endpoint(http: httpx.Client) -> None:
-    run = _create_run(http, "single_shot")
-    run_id = run["id"]
-    # Results may be empty for a brand-new run — just verify the endpoint exists
-    r = http.get(f"/api/v1/runs/{run_id}/results")
-    assert r.status_code == 200
-    body = r.json()
-    assert "results" in body or isinstance(body, list), f"Unexpected results shape: {body}"
-
-
-@pytest.mark.runs
-def test_invalid_run_id_returns_404(http: httpx.Client) -> None:
-    r = http.get("/api/v1/runs/does-not-exist-12345")
-    assert r.status_code == 404
-
-
-@pytest.mark.runs
-def test_config_id_flow_round_trip(http: httpx.Client) -> None:
-    """The webui always creates a config first and then POSTs a run
-    with { config_id, mode }. Lock that contract: a config must be
-    creatable, a run referencing it must succeed, and the run's
-    `config_id` must be preserved on GET.
-
-    See webui/components/chrome/app-shell.tsx:51-74.
-    """
-    cfg_payload = {
-        "name": "contract-config-id-flow",
-        "description": '{"module_id":"contract-cfg","enabled_test_names":[]}',
-        "mode": "single_shot",
-        "common_config": {"source": "contract-test", "execution_mode": "single_shot"},
-        "modules": [
-            {
-                "module_id": "contract-cfg",
-                "config_type_url": "",
-                "config": {},
-            }
-        ],
-    }
-    cfg_resp = http.post("/api/v1/configs", json=cfg_payload)
-    assert cfg_resp.status_code in (200, 201), (
-        f"createConfig returned {cfg_resp.status_code}: {cfg_resp.text!r}. "
-        "The webui always creates a config first; if this endpoint is "
-        "broken, the dashboard's 'start run' flow cannot work end-to-end."
-    )
-    cfg = cfg_resp.json()
-    assert "id" in cfg, f"createConfig response missing 'id': {cfg}"
-
-    run_resp = http.post(
-        "/api/v1/runs",
-        json={"config_id": cfg["id"], "mode": "single_shot"},
-    )
-    assert run_resp.status_code in (200, 201), (
-        f"createRun with config_id returned {run_resp.status_code}: {run_resp.text!r}. "
-        "The webui sends { config_id, mode } — the server must accept that exact shape."
-    )
-    run = run_resp.json()
-    assert "id" in run, f"createRun response missing 'id': {run}"
-
-    # The run's config_id must be preserved. If the server drops it, the
-    # dashboard loses the link between a run and the config that drove it.
-    fetched = _get_run(http, run["id"])
-    assert fetched.get("config_id") == cfg["id"], (
-        f"Run's config_id was not preserved. Sent {cfg['id']!r}, "
-        f"got {fetched.get('config_id')!r}."
-    )
+def test_unknown_run_is_not_found(http: httpx.Client) -> None:
+    assert http.get(f"/api/v1/runs/{uuid.uuid4()}").status_code == 404
