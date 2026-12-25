@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { cn, formatClock, formatDuration, formatRunDuration, resultVariant, statusVariant } from "@/lib/utils";
-import { Activity, ChevronDown, Settings2 } from "lucide-react";
+import { Activity, ChevronDown } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
@@ -16,10 +16,9 @@ import {
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getRunResults, getRuns } from "@/lib/api";
-import { testsForModule, type ModuleTestDefinition, type ModuleTestField } from "@/lib/modules/catalog";
+import { testsForModule, type ModuleTestDefinition } from "@/lib/modules/catalog";
 import { parseSsePayload, openSse } from "@/lib/sse";
 import type { ExecutionMode, ModuleInfo, Run, RunEventState, TestResult } from "@/lib/types/api";
 import { useAppShell } from "@/state/app-shell-context";
@@ -54,8 +53,7 @@ function toChartRows(results: TestResult[]) {
     .sort((a, b) => a.ts - b.ts);
 }
 
-type TestValue = boolean | number | string;
-type TestPlanState = Record<string, { enabled: boolean; fields: Record<string, TestValue> }>;
+type TestPlanState = Record<string, { enabled: boolean }>;
 
 function testPlanStorageKey(moduleId: string): string {
   return `${PLATFORM_SLUG}.module-tests.${moduleId}`;
@@ -72,15 +70,7 @@ function loadModuleEnabled(moduleId: string): boolean {
 }
 
 function initialTestPlan(moduleId: string, tests: ModuleTestDefinition[]): TestPlanState {
-  const defaults = Object.fromEntries(
-    tests.map((test) => [
-      test.id,
-      {
-        enabled: true,
-        fields: Object.fromEntries(test.fields.map((field) => [field.key, field.defaultValue])),
-      },
-    ]),
-  ) as TestPlanState;
+  const defaults: TestPlanState = Object.fromEntries(tests.map((test) => [test.id, { enabled: true }]));
 
   if (typeof window === "undefined") return defaults;
 
@@ -88,18 +78,9 @@ function initialTestPlan(moduleId: string, tests: ModuleTestDefinition[]): TestP
     const raw = window.localStorage.getItem(testPlanStorageKey(moduleId));
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as TestPlanState;
-    return {
-      ...defaults,
-      ...Object.fromEntries(
-        tests.map((test) => [
-          test.id,
-          {
-            enabled: parsed[test.id]?.enabled ?? defaults[test.id].enabled,
-            fields: { ...defaults[test.id].fields, ...(parsed[test.id]?.fields ?? {}) },
-          },
-        ]),
-      ),
-    };
+    return Object.fromEntries(
+      tests.map((test) => [test.id, { enabled: parsed[test.id]?.enabled ?? true }]),
+    );
   } catch {
     return defaults;
   }
@@ -132,18 +113,8 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   const moduleTests = useMemo(() => testsForModule(module), [module]);
   const [testPlan, setTestPlan] = useState<TestPlanState>(() => initialTestPlan(module.id, moduleTests));
   const [moduleEnabled, setModuleEnabled] = useState<boolean>(() => loadModuleEnabled(module.id));
-  const [expandedTests, setExpandedTests] = useState<Set<string>>(new Set());
   const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
   const selectTest = (id: string) => setSelectedTestId((prev) => (prev === id ? null : id));
-
-  const toggleExpand = (testId: string) => {
-    setExpandedTests((prev) => {
-      const next = new Set(prev);
-      if (next.has(testId)) next.delete(testId);
-      else next.add(testId);
-      return next;
-    });
-  };
 
   const { data: runsData } = useQuery({
     queryKey: ["runs", module.id],
@@ -245,20 +216,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
   const setTestEnabled = (testId: string, enabled: boolean) => {
     setTestPlan((previous) => ({
       ...previous,
-      [testId]: { ...previous[testId], enabled },
-    }));
-  };
-
-  const setFieldValue = (testId: string, field: ModuleTestField, value: TestValue) => {
-    setTestPlan((previous) => ({
-      ...previous,
-      [testId]: {
-        ...previous[testId],
-        fields: {
-          ...previous[testId].fields,
-          [field.key]: value,
-        },
-      },
+      [testId]: { enabled },
     }));
   };
 
@@ -266,20 +224,10 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
     return moduleTests.filter((test) => test.modes.includes(mode) && (testPlan[test.id]?.enabled ?? true));
   }, [mode, moduleTests, testPlan]);
 
-  const activeModuleConfig = useMemo(() => {
-    return {
-      test_names: activeEnabledTests.map((test) => String(testPlan[test.id]?.fields.test_names ?? test.id)),
-      tests: Object.fromEntries(
-        activeEnabledTests.map((test) => [
-          test.id,
-          {
-            enabled: true,
-            ...testPlan[test.id]?.fields,
-          },
-        ]),
-      ),
-    };
-  }, [activeEnabledTests, testPlan]);
+  const activeModuleConfig = useMemo(
+    () => ({ test_names: activeEnabledTests.map((test) => test.id) }),
+    [activeEnabledTests],
+  );
 
   useEffect(() => {
     if (!moduleEnabled) {
@@ -420,7 +368,7 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
             )}
           </div>
           <CardDescription>
-            Toggle tests on/off and configure parameters with ⚙. Click any row to expand its results inline. Greyed rows are not in the current global mode.
+            Toggle tests on/off. Click any row to expand its results inline. Greyed rows are not in the current global mode.
           </CardDescription>
         </CardHeader>
 
@@ -441,7 +389,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                   <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Result
                   </th>
-                  <th className="w-10 px-2 py-3" />
                   <th className="w-24 px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Enabled
                   </th>
@@ -452,9 +399,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                   const plan = testPlan[test.id];
                   const enabled = plan?.enabled ?? true;
                   const modeCompatible = test.modes.includes(mode);
-                  const isExpanded = expandedTests.has(test.id);
-                  const hasFields = test.fields.length > 0;
-                  const locked = isRunning || !modeCompatible || !enabled;
                   const latestResult = testLatestResult[test.id] ?? null;
 
                   return (
@@ -502,25 +446,6 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                           )}
                         </td>
 
-                        {/* Config expand */}
-                        <td className="px-2 py-3">
-                          {hasFields && (
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); toggleExpand(test.id); }}
-                              title="Configure test parameters"
-                              className={cn(
-                                "rounded-md p-1.5 transition-colors",
-                                isExpanded
-                                  ? "bg-accent text-accent-foreground"
-                                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                              )}
-                            >
-                              <Settings2 size={15} />
-                            </button>
-                          )}
-                        </td>
-
                         {/* Enable/disable switch */}
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
@@ -537,98 +462,13 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
                         </td>
                       </tr>
 
-                      {/* ── Expanded config row ── */}
-                      {isExpanded && hasFields && (
-                        <tr
-                          key={`${test.id}-config`}
-                          className="border-b border-border bg-muted/30"
-                        >
-                          <td colSpan={6} className="px-6 pb-4 pt-3 animate-expand-down">
-                            <div className="flex items-center gap-2 mb-3">
-                              <Settings2 size={13} className="text-muted-foreground" />
-                              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Configuration — {test.name}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => toggleExpand(test.id)}
-                                className="ml-auto text-xs text-muted-foreground hover:text-foreground"
-                              >
-                                <ChevronDown size={14} className="rotate-180 transition-transform duration-200" />
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                              {test.fields.map((field) => {
-                                const value = plan?.fields[field.key] ?? field.defaultValue;
-                                return (
-                                  <label
-                                    key={field.key}
-                                    className="block text-xs font-medium text-foreground"
-                                  >
-                                    <span className="mb-1 flex items-center justify-between gap-2">
-                                      <span>{field.label}</span>
-                                      {field.unit && (
-                                        <span className="text-muted-foreground">{field.unit}</span>
-                                      )}
-                                    </span>
-                                    {field.type === "select" ? (
-                                      <select
-                                        disabled={locked}
-                                        value={String(value)}
-                                        onChange={(e) =>
-                                          setFieldValue(test.id, field, e.target.value)
-                                        }
-                                        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
-                                      >
-                                        {(field.options ?? []).map((option) => (
-                                          <option key={option} value={option}>
-                                            {option}
-                                          </option>
-                                        ))}
-                                      </select>
-                                    ) : field.type === "boolean" ? (
-                                      <div className="flex h-9 items-center justify-between rounded-md border border-input bg-transparent px-3">
-                                        <span>{value ? "Enabled" : "Disabled"}</span>
-                                        <Switch
-                                          checked={Boolean(value)}
-                                          disabled={locked}
-                                          onClick={() =>
-                                            setFieldValue(test.id, field, !value)
-                                          }
-                                          aria-label={field.label}
-                                        />
-                                      </div>
-                                    ) : (
-                                      <Input
-                                        disabled={locked}
-                                        type={field.type === "number" ? "number" : "text"}
-                                        value={String(value)}
-                                        onChange={(e) =>
-                                          setFieldValue(
-                                            test.id,
-                                            field,
-                                            field.type === "number"
-                                              ? Number(e.target.value)
-                                              : e.target.value,
-                                          )
-                                        }
-                                      />
-                                    )}
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-
                       {/* ── Expanded results row ── */}
                       {selectedTestId === test.id && (
                         <tr
                           key={`${test.id}-results`}
                           className="border-b border-border bg-muted/10"
                         >
-                          <td colSpan={6} className="px-6 pb-6 pt-4 animate-expand-down">
+                          <td colSpan={5} className="px-6 pb-6 pt-4 animate-expand-down">
                             <div className="flex items-center gap-2 mb-4">
                               <Activity size={13} className="text-muted-foreground" />
                               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -811,8 +651,8 @@ export function ModuleWorkspace({ module }: { module: ModuleInfo }) {
 
                 {moduleTests.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                      No tests available for this module.
+                    <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                      The board has no tests for this module.
                     </td>
                   </tr>
                 )}
