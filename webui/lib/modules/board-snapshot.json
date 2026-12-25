@@ -341,6 +341,9 @@
       "result_type_url": "type.googleapis.com/hal.modules.ethernet.Result",
       "source_path": "src/ethernet_lib/ethernet_lib.h",
       "tests": [
+        "test10GigabitLinkEstablishment",
+        "test10gbeTransmitThroughput",
+        "test10gbeReceiveThroughput",
         "testFullduplexOperation",
         "testJumboFramesSupport",
         "testFlowControl",
@@ -353,6 +356,7 @@
         "testTsnTrafficScheduling",
         "testTsnLatencyGuarantees",
         "testTsnTimePrecision",
+        "test1gPhyFunctionality",
         "testLinkSpeedNegotiation",
         "testAutomdimdix",
         "testEthernetCableDiagnostics"
@@ -407,6 +411,7 @@
         "testAllConnectorPinsContinuity",
         "testConnectorRetentionForce",
         "testConnectorContactResistance",
+        "test12vAsilQsRPower",
         "testConnectorMechanicalIntegrity",
         "testEtcl3j703",
         "testEtcl2j704",
@@ -569,6 +574,9 @@
       "result_type_url": "type.googleapis.com/hal.modules.imu.Result",
       "source_path": "src/imu_lib/imu_lib.h",
       "tests": [
+        "test3axisAccelerometer",
+        "test3axisGyroscope",
+        "test3axisMagnetometer",
         "testImuDataRate",
         "testImuAccuracy",
         "testImuCalibration",
@@ -691,6 +699,8 @@
         "testPowerStateTransitions",
         "testWakeupSources",
         "testPowerButtonFunctionality",
+        "test12vAsilQsLRail",
+        "test12vAsilQsRRail",
         "testAllInternalVoltageRails",
         "testPowerSequencing",
         "testPoweronReset",
@@ -916,6 +926,7 @@
       "tests": [
         "testAll64gbMemoryAccessibility",
         "testMemoryBankTesting",
+        "test256bitMemoryInterface",
         "testMemoryClockFrequency",
         "testMemoryBandwidth",
         "testMemoryLatencyMeasurements",
@@ -1026,6 +1037,7 @@
         "testAv1Decoding",
         "testVp9Decoding",
         "testMultipleStreamDecoding",
+        "test4k8kDecoding",
         "testDecoderLatency",
         "testCorruptStreamHandling",
         "testJpegCompression",
@@ -1067,7 +1079,9 @@
         "testFeatureDetection",
         "testOpticalFlow",
         "testStereoDisparity",
-        "testPvaPowerConsumption"
+        "testPvaPowerConsumption",
+        "test5dimensionalAddressing",
+        "test16HardwareChannelsPerEngine"
       ]
     },
     {
@@ -1113,7 +1127,16 @@
       "config_type_url": "type.googleapis.com/hal.modules.fpga_fabric.Config",
       "result_type_url": "type.googleapis.com/hal.modules.fpga_fabric.Result",
       "source_path": "src/fpga_fabric_lib/fpga_fabric_lib.h",
-      "tests": []
+      "tests": [
+        "testFpgaManagerPresence",
+        "testFpgaManagerStateRead",
+        "testPlAxiDeviceEnumeration",
+        "testPlClockControl",
+        "testKriaAcceleratorStack",
+        "testPlInterruptLines",
+        "testPlGpioControllerPresence",
+        "testPsPlRegisterBackend"
+      ]
     },
     {
       "id": "rpu",
@@ -1130,7 +1153,15 @@
       "config_type_url": "type.googleapis.com/hal.modules.rpu.Config",
       "result_type_url": "type.googleapis.com/hal.modules.rpu.Result",
       "source_path": "src/rpu_lib/rpu_lib.h",
-      "tests": []
+      "tests": [
+        "testRpuRemoteprocPresence",
+        "testRpuCoreState",
+        "testRpuFirmwareAvailability",
+        "testRpuOperatingMode",
+        "testRpmsgIpcPresence",
+        "testRpuReservedMemory",
+        "testRpuStartStop"
+      ]
     },
     {
       "id": "i2c",
@@ -1255,7 +1286,13 @@
       "config_type_url": "type.googleapis.com/hal.modules.can_bus.Config",
       "result_type_url": "type.googleapis.com/hal.modules.can_bus.Result",
       "source_path": "",
-      "tests": []
+      "tests": [
+        "testCanInterfacePresence",
+        "testCanLinkState",
+        "testCanSocketOpen",
+        "testCanErrorCounters",
+        "testCanLoopbackSendReceive"
+      ]
     },
     {
       "id": "rs485",

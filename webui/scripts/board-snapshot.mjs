@@ -56,7 +56,8 @@ const modules = show("Zion-HAL", "protos/registry/modules.yaml")
       config_type_url: field("config_type_url"),
       result_type_url: field("result_type_url"),
       source_path: field("source_path"),
-      tests: adapters.has(id) ? testNames(field("source_path")) : [],
+      // modules.yaml leaves some paths blank; the libraries follow one layout.
+      tests: adapters.has(id) ? testNames(field("source_path") || `src/${id}_lib/${id}_lib.h`) : [],
     };
   });
 

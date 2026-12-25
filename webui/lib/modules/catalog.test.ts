@@ -17,6 +17,12 @@ describe("module catalog", () => {
     expect(shown).toEqual(Object.fromEntries(board.modules.map((m) => [m.id, sorted(m.tests)])));
   });
 
+  it("offers the CAN, RPU and FPGA tests", () => {
+    for (const id of ["can_bus", "rpu", "fpga_fabric"]) {
+      expect(testsForModule(FALLBACK_MODULES.find((m) => m.id === id)!).length).toBeGreaterThan(0);
+    }
+  });
+
   it("offers no test for a module the board does not list", () => {
     expect(testsForModule({ ...FALLBACK_MODULES[0], id: "no_such_module" })).toEqual([]);
   });
